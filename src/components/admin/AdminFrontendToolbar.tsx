@@ -20,6 +20,7 @@ interface SectionInfo {
 
 const SECTIONS: SectionInfo[] = [
   { id: 'hero', label: 'トップ（Hero）' },
+  { id: 'voices', label: 'みんなの声' },
   { id: 'projects', label: '実証プロジェクト' },
   { id: 'vision', label: 'ビジョン投票' },
   { id: 'town_map', label: 'まちなか共創マップ' },

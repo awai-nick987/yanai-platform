@@ -97,6 +97,10 @@ export const AdminModeration: React.FC<AdminModerationProps> = ({
   const approvedCount = submissions.filter(s => s.status === 'approved' || s.status === 'reflected').length;
   const reflectedCount = submissions.filter(s => s.status === 'reflected').length;
 
+  // 確認待ちの投稿を先頭に並べる
+  const needsReview = (s: IdeaSubmission) => s.status === 'pending' || s.status === 'in_review';
+  const moderationQueue = [...submissions].sort((a, b) => Number(needsReview(b)) - Number(needsReview(a)));
+
   const currentToggles = systemSettings.frontendSectionToggles || {
     about: true,
     projects: true,
@@ -681,7 +685,7 @@ export const AdminModeration: React.FC<AdminModerationProps> = ({
                 市民投稿モデレーションキュー ({submissions.length} 件)
               </h3>
               <p className="text-xs text-slate-500">
-                市民からの投稿を承認すると、ダッシュボードやマップ・分析対象に組み込まれます。
+                投稿は承認するまで公開されません。承認すると、みんなの声・地図・公開ダッシュボードに表示されます。
               </p>
             </div>
 
@@ -693,7 +697,7 @@ export const AdminModeration: React.FC<AdminModerationProps> = ({
 
           {/* Submissions List */}
           <div className="space-y-3">
-            {submissions.map(sub => (
+            {moderationQueue.map(sub => (
               <div
                 key={sub.id}
                 className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all"

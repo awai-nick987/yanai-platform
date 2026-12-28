@@ -800,6 +800,7 @@ export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
     about: true,
     projects: true,
     vision: true,
+    voices: true,
     town_map: true,
     idobata: false,             // まちなか井戸端会議（初期状態: 非表示）
     recruitment: true,
@@ -814,31 +815,31 @@ export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
   customSectionTexts: {
     hero: {
       badge: "柳井市まちなかまちづくりプロジェクト",
-      title: "まちの未来を、みんなで共創しよう。",
-      subtitle: "まちの未来がひらく、共創の瞬間。声が集まり、希望が形になる。",
-      description: "対面ワークショップとオンライン参加の両方で、誰もが参加できるまちづくりを実現します。高校生・若者・子育て世代・シニアの皆さんの声を市政へ。",
+      title: "まちの未来を、\nみんなで\n共創しよう。",
+      subtitle: "あなたのひとことが、まちに灯る。",
+      description: "高校生からシニアまで、誰でも参加できる柳井のまちづくりです。",
       ctaText1: "意見を投稿する",
-      ctaText2: "プロジェクトを見る"
+      ctaText2: "みんなの声を見る"
+    },
+    voices: {
+      title: "{count}の声が、まちを照らしています", // {count} は公開中の件数に置き換わる
+      subtitle: "ちょうちん1つが、市民の声1つ。共感が集まるほど、明るくなります。"
     },
     about: {
       title: "柳井市まちなかまちづくりプロジェクトとは",
-      subtitle: "令和8年度策定の「中心市街地活性化基本計画」に向けて、行政と市民・高校生・事業者が対等な立場で未来をつくる共創事業です。",
-      badge: "PROJECT PURPOSE"
+      subtitle: "重要伝統的建造物群保存地区「白壁の町並み」とJR柳井駅前、柳井川の水辺をつなぎ、多世代が集い、歩き、暮らせるまちなかを、市民と行政が一緒につくるプロジェクトです。"
     },
     projects: {
-      title: "市民発・共創実証実験（PoC）プロジェクト",
-      subtitle: "アイデアをアイデアで終わらせない。市民と行政、高校生が現場で試行錯誤する社会実験プロジェクトです。",
-      badge: "REAL-ACTION"
+      title: "まちで、もう始まっています",
+      subtitle: "市民の声から生まれた実証プロジェクトです。"
     },
     vision: {
-      title: "柳井市 まちなか未来ビジョン投票",
-      subtitle: "あなたが共感する、10年後の柳井の姿に1票を。市民の投票結果が次期基本計画の重点施策へと反映されます。",
-      badge: "CITIZEN VOTE"
+      title: "10年後の柳井、どれに住みたい？",
+      subtitle: "票が集まるほど、その未来が広がります。押すと、くわしい内容を見て投票できます。"
     },
     town_map: {
-      title: "柳井市まちなか アイデアプロットマップ",
-      subtitle: "国土地理院の住宅・町字地図上に町名・字名を表示。地図上にピンを刺して具体的なアイデアや改善点を投稿できます。",
-      badge: "MAP EXPLORER"
+      title: "声を、場所から見る",
+      subtitle: "ピンは市民の声です。地図を押すと、その場所に投稿できます。"
     },
     idobata: {
       title: "まちなか井戸端会議 アーカイブ",
@@ -846,19 +847,16 @@ export const INITIAL_SYSTEM_SETTINGS: SystemSettings = {
       badge: "助走期記録 (R7完結)"
     },
     recruitment: {
-      title: "イベント・実証実験サポーター募集",
-      subtitle: "まちづくりは、誰でも気軽に一歩を踏み出せる。あなたの得意なことや興味を活かして、実証実験のクルーやボランティアとして参加しませんか？",
-      badge: "JOIN US"
+      title: "手を動かす人を、待っています",
+      subtitle: "イベントの運営や空き家の改修など、できることから参加できます。"
     },
     submit_idea: {
-      title: "まちなかアイデア・ご意見投稿フォーム",
-      subtitle: "日々の暮らしの中での「こうなったらいいな」「ここを直してほしい」を投稿してください。高校生からシニアまで、どなたでも歓迎です。",
-      badge: "SUBMIT IDEA"
+      title: "投稿して終わりにしない",
+      subtitle: "届いた声が計画に入るまで、3つの段階で進みます。"
     },
     citizen_dashboard: {
-      title: "市民の声・オープンデータ分析ダッシュボード",
-      subtitle: "集まったすべての市民意見・投票結果を透明性高く集計・可視化しています。",
-      badge: "DATA INSIGHTS"
+      title: "声を、数字で見る",
+      subtitle: "公開中の声から自動で集計しています。"
     }
   }
 };

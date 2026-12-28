@@ -360,6 +360,7 @@ export type FrontendSectionKey =
   | 'about'             // 柳井市まちなかまちづくりプロジェクトとは
   | 'projects'          // プロジェクト
   | 'vision'            // ビジョン投票
+  | 'voices'            // みんなの声
   | 'town_map'          // まちなか共創マップ
   | 'idobata'           // まちなか井戸端会議
   | 'recruitment'       // 要員募集
@@ -396,6 +397,7 @@ export interface SystemSettings {
     about: boolean;             // 柳井市まちなかまちづくりプロジェクトとは
     projects: boolean;          // プロジェクト
     vision: boolean;            // ビジョン投票
+    voices?: boolean;           // みんなの声（ちょうちん・共感カード）
     town_map?: boolean;         // まちなか共創マップ
     idobata: boolean;           // まちなか井戸端会議（移管ページ）
     recruitment: boolean;       // 要員募集

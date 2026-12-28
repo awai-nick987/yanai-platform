@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   UserRole, 
   IdeaSubmission, 
@@ -23,6 +23,9 @@ import {
 
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { VoicesSection } from './components/VoicesSection';
+import { SubmitFlowSection } from './components/SubmitFlowSection';
+import { BottomNav } from './components/BottomNav';
 import { AboutSection } from './components/AboutSection';
 import { CitizenDashboard } from './components/CitizenDashboard';
 import { IdeaSubmissionSection } from './components/IdeaSubmissionSection';
@@ -52,7 +55,9 @@ import {
   subscribeToVisionOptions,
   saveSubmission,
   updateSubmissionInDb,
-  updateVisionOptionInDb, deleteSubmissionFromDb, initializeDefaultData 
+  addSubmissionVote,
+  deleteSubmissionFromDb,
+  initializeDefaultData 
 } from './services/firebaseService';
 
 
@@ -84,7 +89,23 @@ import { Building2, Eye, EyeOff, Edit3,
   Save,
   RotateCcw
 } from 'lucide-react';
-import { SITE_CONFIG } from './config/siteConfig';
+import { SITE_CONFIG, CITIZEN_PAGES, citizenMenu } from './config/siteConfig';
+import { migrateSectionTexts } from './data/legacySectionTexts';
+import { useTabRoute } from './hooks/useTabRoute';
+import { useLocalStorage } from './hooks/useLocalStorage';
+import { isPublic } from './utils/citizen';
+import './components/akari/akari.css';
+
+const STATUS_LABEL: Record<IdeaSubmission['status'], string> = {
+  pending: '確認待ち',
+  in_review: '部会で検討中',
+  approved: '承認済み（公開）',
+  reflected: '施策反映（公開）',
+  rejected: '却下（非公開）'
+};
+
+/** 送信がこの時間内に終わらなければ、通信できていないとみなす */
+const SEND_TIMEOUT_MS = 12000;
 
 export default function App() {
   // Main Data States with localStorage fallback
@@ -126,8 +147,12 @@ export default function App() {
 
   const [systemSettings, setSystemSettings] = useState<SystemSettings>(() => {
     const saved = localStorage.getItem('yanai_system_settings');
-    let parsed = null; try { parsed = saved ? JSON.parse(saved) : null; } catch(e) { parsed = null; }
-    return parsed || INITIAL_SYSTEM_SETTINGS;
+    let parsed: SystemSettings | null = null; try { parsed = saved ? JSON.parse(saved) : null; } catch(e) { parsed = null; }
+    if (!parsed) return INITIAL_SYSTEM_SETTINGS;
+    return {
+      ...parsed,
+      customSectionTexts: migrateSectionTexts(parsed.customSectionTexts, INITIAL_SYSTEM_SETTINGS.customSectionTexts || {})
+    };
   });
 
   useEffect(() => {
@@ -143,7 +168,20 @@ export default function App() {
 
   // UI Navigation, Role & Modal States
   const [currentRole, setCurrentRole] = useState<UserRole>('citizen');
-  const [activeTab, setActiveTab] = useState<string>('home');
+  const [activeTab, setActiveTab] = useTabRoute();
+
+  // この端末だけに残す記録
+  const [myPosts, setMyPosts] = useLocalStorage<IdeaSubmission[]>('yanai_my_posts', []);
+  const [litIds, setLitIds] = useLocalStorage<string[]>('yanai_lit_ids', []);
+  const [votedVisionId, setVotedVisionId] = useLocalStorage<string | null>('yanai_voted_vision', null);
+
+  // 市民向けの画面には、運営が承認した投稿だけを渡す
+  const publicSubmissions = useMemo(() => submissions.filter(isPublic), [submissions]);
+  const myPending = useMemo(
+    () => myPosts.filter(p => !submissions.some(s => s.id === p.id && s.status !== 'pending')),
+    [myPosts, submissions]
+  );
+  const seesAllSubmissions = currentRole === 'admin' || currentRole === 'workspace';
   
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
@@ -212,21 +250,21 @@ export default function App() {
 
   // Firebase Data Subscription
   useEffect(() => {
-    initializeDefaultData(INITIAL_SUBMISSIONS, INITIAL_VISION_OPTIONS);
-    
-    const unsubSub = subscribeToSubmissions((data) => {
-      if (data.length > 0) setSubmissions(data);
+    initializeDefaultData(INITIAL_SUBMISSIONS, INITIAL_VISION_OPTIONS).catch(err => {
+      console.warn('Firestore initial data check failed:', err);
     });
-    
-    const unsubVis = subscribeToVisionOptions((data) => {
+
+    return subscribeToVisionOptions((data) => {
       if (data.length > 0) setVisionOptions(data);
     });
-    
-    return () => {
-      unsubSub();
-      unsubVis();
-    };
   }, []);
+
+  // 承認前の投稿は、管理者と推進メンバーの画面にだけ読み込む
+  useEffect(() => {
+    return subscribeToSubmissions((data) => {
+      if (data.length > 0) setSubmissions(data);
+    }, { publicOnly: !seesAllSubmissions });
+  }, [seesAllSubmissions]);
 
   // Sync to localStorage
   useEffect(() => {
@@ -252,6 +290,24 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('yanai_team_members', JSON.stringify(members));
   }, [members]);
+
+  // 既存のモーダルを開いているあいだは、背面のスクロールを止め、Escで閉じる
+  const isLegacyModalOpen = Boolean(selectedDetailPocProject) || isLoginModalOpen;
+  useEffect(() => {
+    if (!isLegacyModalOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setSelectedDetailPocProject(null);
+      setIsLoginModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isLegacyModalOpen]);
 
   // Toast Helper
   const showToast = (msg: string) => {
@@ -295,52 +351,79 @@ export default function App() {
     setSubmitCoords({ lat, lng, locationName });
     setIsSubmitModalOpen(true);
   };
-  const handleAddNewIdea = (newIdea: Partial<IdeaSubmission>) => {
+  /** 投稿を「確認待ち」で保存する。公開されるのは運営が承認したあと。 */
+  const handleAddNewIdea = async (newIdea: Partial<IdeaSubmission>): Promise<boolean> => {
     const created: IdeaSubmission = {
-      id: `sub-${Date.now()}`,
+      id: newIdea.id || `sub-${Date.now()}`,
       title: newIdea.title || '無題の市民提案',
-      category: newIdea.category || 'downtown_buzz',
+      category: newIdea.category || 'value_creation',
       description: newIdea.description || '',
       authorName: newIdea.authorName || '市民有志',
-      ageGroup: newIdea.ageGroup || 'twenties_thirties',
-      residency: newIdea.residency || 'downtown_station',
+      ageGroup: newIdea.ageGroup || '',
+      residency: newIdea.residency || '',
       locationName: newIdea.locationName || '柳井市中心市街地',
       lat: newIdea.lat || 33.9678,
       lng: newIdea.lng || 132.1075,
-      upvotes: 1,
+      upvotes: 0,
       downvotes: 0,
-      createdAt: new Date().toISOString().split('T')[0],
+      createdAt: new Date().toLocaleString('sv-SE').slice(0, 16),
       expectationScore: newIdea.expectationScore || 85,
       feasibilityScore: newIdea.feasibilityScore || 80,
       tags: newIdea.tags || ['市民投稿'],
-      status: 'approved'
+      status: 'pending'
     };
 
-    // 即時に先頭へ追加して地図・ダッシュボードと連動
-    setSubmissions(prev => [created, ...prev]);
-
-    // Save to Firestore
-    saveSubmission(created).then(() => {
-      showToast('貴重なご意見ありがとうございます！地図ピンとデータ集計に即時反映されました。');
-    }).catch(err => {
+    try {
+      await Promise.race([
+        saveSubmission(created),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), SEND_TIMEOUT_MS))
+      ]);
+    } catch (err) {
       console.error(err);
-      showToast('ローカルに保存されました（Firebase同期待機中）');
-    });
+      return false;
+    }
+    setMyPosts(prev => [created, ...prev.filter(p => p.id !== created.id)]);
+    showToast('届きました。運営の確認後に公開されます。');
+    return true;
   };
 
-  const handleUpdateSubmissionStatus = (id: string, newStatus: IdeaSubmission['status']) => {
-    setSubmissions(submissions.map(s => s.id === id ? { ...s, status: newStatus } : s));
-    showToast(`投稿ステータスを「${newStatus}」に更新しました`);
+  const handleUpdateSubmissionStatus = async (id: string, newStatus: IdeaSubmission['status']) => {
+    const previous = submissions.find(s => s.id === id)?.status;
+    const apply = (status: IdeaSubmission['status']) =>
+      setSubmissions(prev => prev.map(s => s.id === id ? { ...s, status } : s));
+    apply(newStatus);
+    try {
+      await updateSubmissionInDb(id, { status: newStatus });
+      showToast(`投稿を「${STATUS_LABEL[newStatus]}」に変更しました`);
+    } catch (err) {
+      console.error(err);
+      if (previous) apply(previous);
+      showToast('変更を保存できませんでした。通信を確認して、もう一度お試しください。');
+    }
+  };
+
+  const addVote = (id: string, field: 'upvotes' | 'downvotes', amount: 1 | -1) => {
+    setSubmissions(prev => prev.map(s => s.id === id ? { ...s, [field]: Math.max(0, (s[field] || 0) + amount) } : s));
+    addSubmissionVote(id, field, amount).catch(err => console.warn('Firestore vote failed:', err));
+  };
+
+  /** 共感は1つの声に1人1回。もう一度押すと取り消す */
+  const handleToggleLight = (id: string) => {
+    const lit = litIds.includes(id);
+    setLitIds(prev => lit ? prev.filter(x => x !== id) : [...prev, id]);
+    addVote(id, 'upvotes', lit ? -1 : 1);
+    showToast(lit ? 'あかりを消しました' : 'あかりを灯しました');
+  };
+
+  const handleMapVote = (id: string, type: 'up' | 'down') => {
+    if (type === 'up') return handleToggleLight(id);
+    addVote(id, 'downvotes', 1);
+    showToast('ご意見を記録しました');
   };
 
   const handleVoteVision = (visionId: string) => {
-    setVisionOptions(visionOptions.map(opt => opt.id === visionId ? { ...opt, votes: opt.votes + 1 } : opt));
-    showToast('未来シナリオに投票しました！ありがとうございます。');
-  };
-
-  const handleApplyRecruitment = (postId: string) => {
-    setRecruitmentPosts(recruitmentPosts.map(p => p.id === postId ? { ...p, currentApplicants: p.currentApplicants + 1 } : p));
-    showToast('要員・サポーター応募を受け付けました！');
+    setVotedVisionId(visionId);
+    showToast('この端末に投票を記録しました');
   };
 
   const handleImportSubmissions = (newSubs: IdeaSubmission[]) => {
@@ -510,6 +593,133 @@ export default function App() {
     showToast('未保存のテキスト変更を破棄しました');
   };
 
+  /** 管理者が編集した文言を、市民向けセクションへ渡す */
+  const editable = (sectionKey: string) => ({
+    texts: {
+      ...INITIAL_SYSTEM_SETTINGS.customSectionTexts?.[sectionKey],
+      ...systemSettings.customSectionTexts?.[sectionKey]
+    },
+    isInlineEditMode: isInlineEditMode && currentRole === 'admin',
+    onInlineChange: (field: string, value: string) => handleInlineChange(sectionKey, field, value)
+  });
+
+  const openSubmitModal = () => setIsSubmitModalOpen(true);
+
+  /** 市民向けセクション。トップの1区画としても、単独ページとしても使う */
+  const renderCitizenSection = (key: string, page = false): React.ReactNode => {
+    switch (key) {
+      case 'hero':
+        return (
+          <HeroSection
+            {...editable('hero')}
+            onSubmitIdea={openSubmitModal}
+            onViewVoices={() => {
+              const voices = document.getElementById('voices');
+              if (voices) voices.scrollIntoView({ behavior: 'smooth' });
+              else setActiveTab('voices');
+            }}
+          />
+        );
+      case 'voices':
+        return (
+          <VoicesSection
+            {...editable('voices')}
+            page={page}
+            submissions={publicSubmissions}
+            myPending={myPending}
+            litIds={litIds}
+            onToggleLight={handleToggleLight}
+            onSelect={setSelectedDetailSubmission}
+            onShowAll={() => setActiveTab('voices')}
+          />
+        );
+      case 'submit_idea':
+        return page
+          ? <IdeaSubmissionSection onSubmitIdea={handleAddNewIdea} />
+          : <SubmitFlowSection {...editable('submit_idea')} onSubmitIdea={openSubmitModal} />;
+      case 'projects':
+        return (
+          <PocProjectSection
+            {...editable('projects')}
+            page={page}
+            projects={pocProjects}
+            currentRole={currentRole}
+            onSelectProject={setSelectedDetailPocProject}
+            onOpenCreateProjectModal={() => {
+              setEditingPocProject(null);
+              setIsPocEditorOpen(true);
+            }}
+            onShowAll={() => setActiveTab('projects')}
+          />
+        );
+      case 'vision':
+        return (
+          <VisionVoteSection
+            {...editable('vision')}
+            page={page}
+            visionOptions={visionOptions}
+            votedId={votedVisionId}
+            onVoteVision={handleVoteVision}
+          />
+        );
+      case 'town_map':
+        return (
+          <InteractiveTownMap
+            {...editable('town_map')}
+            submissions={publicSubmissions}
+            onVote={handleMapVote}
+            onSelectSubmissionForDetails={setSelectedDetailSubmission}
+            onAddNewLocationIdea={openSubmitModal}
+            onOpenSubmitWithCoords={handleOpenSubmitWithCoords}
+          />
+        );
+      case 'recruitment':
+        return (
+          <RecruitmentSection
+            {...editable('recruitment')}
+            page={page}
+            posts={recruitmentPosts}
+            isRecruiter={currentRole === 'recruiter' || currentRole === 'admin'}
+            onOpenCreateModal={() => setActiveTab('recruiter_admin')}
+          />
+        );
+      case 'citizen_dashboard':
+        return (
+          <CitizenDashboard
+            {...editable('citizen_dashboard')}
+            page={page}
+            submissions={publicSubmissions}
+            onSelect={setSelectedDetailSubmission}
+          />
+        );
+      case 'about':
+        return (
+          <AboutSection
+            {...editable('about')}
+            page={page}
+            onOpenSubmitModal={openSubmitModal}
+            onNavigateToProjects={() => setActiveTab('projects')}
+          />
+        );
+      case 'idobata':
+        return (
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-8 lg:py-12">
+            <IdobataArchiveSection
+              customTexts={systemSettings.customSectionTexts?.idobata}
+              onNavigateToProjects={() => setActiveTab('projects')}
+              onNavigateToIdeas={() => setActiveTab('submit_idea')}
+            />
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const citizenPage = CITIZEN_PAGES.find(p => p.key === activeTab);
+  const isCitizenView = activeTab === 'home' || Boolean(citizenPage);
+  const isPageHidden = citizenPage ? !(toggles[citizenPage.key] ?? citizenPage.key !== 'idobata') : false;
+
   // Helper to wrap sections with Admin Controls
   const renderAdminWrapper = (sectionKey: string, title: string, content: React.ReactNode, isToggleable = true) => {
     const isVisible = isToggleable ? (toggles[sectionKey as keyof typeof toggles] ?? true) : true;
@@ -602,7 +812,7 @@ export default function App() {
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900/95 text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs sm:text-sm font-bold animate-in fade-in slide-in-from-bottom-5">
+        <div className="fixed bottom-24 lg:bottom-6 right-6 z-[60] bg-slate-900/95 text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs sm:text-sm font-bold animate-in fade-in slide-in-from-bottom-5">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -627,7 +837,7 @@ export default function App() {
               showToast('ページ編集モードをONにしました。テキストをクリックして直接編集できます。');
             }
           }}
-          className="fixed bottom-6 left-6 z-50 bg-amber-500 hover:bg-amber-600 text-white px-4 py-3 rounded-full shadow-lg font-bold flex items-center gap-2 transition-transform hover:scale-105"
+          className="fixed bottom-24 lg:bottom-6 left-6 z-50 bg-amber-500 hover:bg-amber-600 text-white px-4 py-3 rounded-full shadow-lg font-bold flex items-center gap-2 transition-transform hover:scale-105"
         >
           <span>✏️ ページ編集モード</span>
         </button>
@@ -659,246 +869,50 @@ export default function App() {
         />
       )}
 
-      {/* 2. Main Body Content Area (Fully responsive across Mobile, Tablet, PC) */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10 space-y-8 sm:space-y-12">
-          
-          {/* TAB: home (Citizen Frontend View) */}
-          {activeTab === 'home' && (
+      {/* 2-A. 市民向け画面（画面幅いっぱいに表示） */}
+      {isCitizenView && (
+        <main className="flex-1 w-full">
+          {activeTab === 'home' && SITE_CONFIG.homeSectionOrder
+            .filter(item => item.enabled)
+            .map(item => (
+              <React.Fragment key={item.id}>
+                {renderAdminWrapper(item.id, item.name, renderCitizenSection(item.id))}
+              </React.Fragment>
+            ))}
+
+          {citizenPage && isPageHidden && currentRole !== 'admin' && (
+            <section className="ak">
+              <div className="ak-w">
+                <h1 className="ak-h">このページは、いま公開していません</h1>
+                <button type="button" className="ak-btn" onClick={() => setActiveTab('home')}>トップへ戻る</button>
+              </div>
+            </section>
+          )}
+
+          {citizenPage && (!isPageHidden || currentRole === 'admin') && (
             <>
-              {/* Dynamic Section Ordering via SITE_CONFIG */}
-              {SITE_CONFIG.homeSectionOrder
-                .filter(item => item.enabled)
-                .map(item => {
-                  switch (item.id) {
-                    case 'hero': return renderAdminWrapper('hero', 'トップ（Hero）', <HeroSection
-                          key="hero"
-                          onNavigateToProjects={() => setActiveTab('projects')}
-                          onNavigateToIdeas={() => setActiveTab('submit_idea')}
-                          onNavigateToRecruitment={() => setActiveTab('recruitment')}
-                          activePocCount={pocProjects.filter(p => p.status === 'in_progress' || p.status === 'recruiting').length}
-                          approvedSubmissionsCount={submissions.filter(s => s.status === 'approved' || s.status === 'reflected').length}
-                          systemSettings={systemSettings}
-                          currentRole={currentRole}
-                          onUpdateSettings={setSystemSettings}
-                          customTexts={systemSettings.customSectionTexts?.hero}
-                          isInlineEditMode={isInlineEditMode}
-                          onInlineChange={(field, val) => handleInlineChange('hero', field, val)}
-                        />);
-                    case 'about': return renderAdminWrapper('about', 'このプラットフォームについて', <AboutSection
-                          key="about"
-                          onOpenSubmitModal={() => setIsSubmitModalOpen(true)}
-                          onNavigateToProjects={() => setActiveTab('projects')}
-                        />);
-                    case 'projects': return renderAdminWrapper('projects', '重点実証実験プロジェクト', <PocProjectSection
-                          key="projects"
-                          projects={pocProjects}
-                          currentRole={currentRole}
-                          onSelectProject={(proj) => setSelectedDetailPocProject(proj)}
-                          onOpenCreateProjectModal={() => {
-                            setEditingPocProject(null);
-                            setIsPocEditorOpen(true);
-                          }}
-                          onLikeProject={handleLikePocProject}
-                        />);
-                    case 'vision': return renderAdminWrapper('vision', 'ビジョン共感投票', <VisionVoteSection
-                          key="vision"
-                          visionOptions={visionOptions}
-                          onVoteVision={handleVoteVision}
-                        />);
-                    case 'town_map':
-                      return renderAdminWrapper('town_map', '柳井市まちなか アイデアプロットマップ', (
-                        <InteractiveTownMap
-                          key="town_map"
-                          submissions={submissions}
-                          onVote={(id, type) => {
-                            const sub = submissions.find(s => s.id === id);
-                            if (sub) {
-                              const newData = {
-                                upvotes: type === 'up' ? sub.upvotes + 1 : sub.upvotes,
-                                downvotes: type === 'down' ? (sub.downvotes || 0) + 1 : sub.downvotes
-                              };
-                              updateSubmissionInDb(id, newData);
-                            }
-                            setSubmissions(submissions.map(s => s.id === id ? { 
-                              ...s, 
-                              upvotes: type === 'up' ? s.upvotes + 1 : s.upvotes,
-                              downvotes: type === 'down' ? (sub.downvotes || 0) + 1 : sub.downvotes
-                            } : s));
-                            showToast(type === 'up' ? 'アイデアに共感しました！' : 'ご意見を記録しました');
-                          }}
-                          onSelectSubmissionForDetails={(sub) => setSelectedDetailSubmission(sub)}
-                          onAddNewLocationIdea={() => setIsSubmitModalOpen(true)}
-                          onOpenSubmitWithCoords={handleOpenSubmitWithCoords}
-                        />
-                      ));
-                    case 'idobata':
-                      return renderAdminWrapper('idobata', 'まちなか井戸端会議（助走期記録）', (
-                        <IdobataArchiveSection
-                          key="idobata"
-                          customTexts={systemSettings.customSectionTexts?.idobata}
-                          onNavigateToProjects={() => setActiveTab('projects')}
-                          onNavigateToIdeas={() => setActiveTab('submit_idea')}
-                        />
-                      ));
-                    case 'recruitment': return renderAdminWrapper('recruitment', 'イベント・WS募集', <RecruitmentSection
-                          key="recruitment"
-                          posts={recruitmentPosts}
-                          onApply={handleApplyRecruitment}
-                          onOpenCreateModal={() => {
-                            if (currentRole === 'recruiter' || currentRole === 'admin') {
-                              setActiveTab('recruiter_admin');
-                            }
-                          }}
-                          isRecruiter={currentRole === 'recruiter' || currentRole === 'admin'}
-                        />);
-                    case 'submit_idea':
-                      return renderAdminWrapper('submit_idea', 'アイデア・ご意見投稿フォーム', (
-                        <IdeaSubmissionSection
-                          key="submit_idea"
-                          onAddNewIdea={handleAddNewIdea}
-                          submissionsCount={submissions.length}
-                        />
-                      ));
-                    case 'citizen_dashboard': return renderAdminWrapper('citizen_dashboard', '市民向け公開ダッシュボード', <CitizenDashboard
-                          key="citizen_dashboard"
-                          submissions={submissions}
-                        />);
-                    default:
-                      return null;
-                  }
-                })}
-            </>
-          )}
-
-          {/* TAB: about */}
-          {activeTab === 'about' && (
-            <div className="space-y-8">
-              <AboutSection
-                onOpenSubmitModal={() => setIsSubmitModalOpen(true)}
-                onNavigateToProjects={() => setActiveTab('projects')}
-              />
-              <InteractiveTownMap
-                submissions={submissions}
-                onVote={(id, type) => {
-                  const sub = submissions.find(s => s.id === id);
-                  if (sub) {
-                    const newData = {
-                      upvotes: type === 'up' ? sub.upvotes + 1 : sub.upvotes,
-                      downvotes: type === 'down' ? (sub.downvotes || 0) + 1 : sub.downvotes
-                    };
-                    updateSubmissionInDb(id, newData);
-                  }
-                  setSubmissions(submissions.map(s => s.id === id ? { 
-                    ...s, 
-                    upvotes: type === 'up' ? s.upvotes + 1 : s.upvotes,
-                    downvotes: type === 'down' ? (s.downvotes || 0) + 1 : s.downvotes
-                  } : s));
-                  showToast(type === 'up' ? 'アイデアに共感しました！' : 'ご意見を記録しました');
-                }}
-                onSelectSubmissionForDetails={(sub) => setSelectedDetailSubmission(sub)}
-                onAddNewLocationIdea={() => setIsSubmitModalOpen(true)}
-                onOpenSubmitWithCoords={handleOpenSubmitWithCoords}
-              />
-            </div>
-          )}
-
-          {/* TAB: projects */}
-          {activeTab === 'projects' && (
-            <PocProjectSection
-              projects={pocProjects}
-              currentRole={currentRole}
-              onSelectProject={(proj) => setSelectedDetailPocProject(proj)}
-              onOpenCreateProjectModal={() => {
-                setEditingPocProject(null);
-                setIsPocEditorOpen(true);
-              }}
-              onLikeProject={handleLikePocProject}
-            />
-          )}
-
-          {/* TAB: vision */}
-          {activeTab === 'vision' && (
-            <VisionVoteSection
-              visionOptions={visionOptions}
-              onVoteVision={handleVoteVision}
-            />
-          )}
-
-          {/* TAB: idobata (まちなか井戸端会議 独立アーカイブタブ) */}
-          {activeTab === 'idobata' && (
-            <div className="space-y-8">
-              {!toggles.idobata && currentRole === 'admin' && (
-                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center justify-between">
-                  <span>⚠️ このページは現在【非公開】設定中です。一般市民のメニューには表示されていません。</span>
+              {isPageHidden && (
+                <div className="m-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold flex items-center justify-between gap-3">
+                  <span>このページは現在【非公開】です。市民のメニューには表示されていません。</span>
                   <button
-                    onClick={() => handleToggleSection('idobata')}
-                    className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold"
+                    onClick={() => handleToggleSection(citizenPage.key)}
+                    className="min-h-11 px-4 bg-amber-700 hover:bg-amber-800 text-white rounded-lg cursor-pointer"
                   >
-                    今すぐ公開する
+                    公開する
                   </button>
                 </div>
               )}
-              <IdobataArchiveSection
-                customTexts={systemSettings.customSectionTexts?.idobata}
-                onNavigateToProjects={() => setActiveTab('projects')}
-                onNavigateToIdeas={() => setActiveTab('submit_idea')}
-              />
-            </div>
+              {renderCitizenSection(citizenPage.key, true)}
+              {(citizenPage.key === 'voices' || citizenPage.key === 'submit_idea') &&
+                (toggles.town_map ?? true) && renderCitizenSection('town_map')}
+            </>
           )}
+        </main>
+      )}
 
-          {/* TAB: recruitment */}
-          {activeTab === 'recruitment' && (
-            <RecruitmentSection
-              posts={recruitmentPosts}
-              onApply={handleApplyRecruitment}
-              onOpenCreateModal={() => {
-                if (currentRole === 'recruiter' || currentRole === 'admin') {
-                  setActiveTab('recruiter_admin');
-                }
-              }}
-              isRecruiter={currentRole === 'recruiter' || currentRole === 'admin'}
-            />
-          )}
-
-          {/* TAB: submit_idea */}
-          {activeTab === 'submit_idea' && (
-            <div className="space-y-8">
-              <IdeaSubmissionSection
-                onAddNewIdea={handleAddNewIdea}
-                submissionsCount={submissions.length}
-              />
-              <InteractiveTownMap
-                submissions={submissions}
-                onVote={(id, type) => {
-                  const sub = submissions.find(s => s.id === id);
-                  if (sub) {
-                    const newData = {
-                      upvotes: type === 'up' ? sub.upvotes + 1 : sub.upvotes,
-                      downvotes: type === 'down' ? (sub.downvotes || 0) + 1 : sub.downvotes
-                    };
-                    updateSubmissionInDb(id, newData);
-                  }
-                  setSubmissions(submissions.map(s => s.id === id ? { 
-                    ...s, 
-                    upvotes: type === 'up' ? s.upvotes + 1 : s.upvotes,
-                    downvotes: type === 'down' ? (s.downvotes || 0) + 1 : s.downvotes
-                  } : s));
-                  showToast(type === 'up' ? 'アイデアに共感しました！' : 'ご意見を記録しました');
-                }}
-                onSelectSubmissionForDetails={(sub) => setSelectedDetailSubmission(sub)}
-                onAddNewLocationIdea={() => setIsSubmitModalOpen(true)}
-                onOpenSubmitWithCoords={handleOpenSubmitWithCoords}
-              />
-            </div>
-          )}
-
-          {/* TAB: citizen_dashboard */}
-          {activeTab === 'citizen_dashboard' && (
-            <CitizenDashboard
-              submissions={submissions}
-            />
-          )}
-
+      {/* 2-B. 運営向け画面 */}
+      {!isCitizenView && (
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10 space-y-8 sm:space-y-12">
           {/* TAB: matrix (Admin / Member restricted) */}
           {activeTab === 'matrix' && (
             currentRole !== 'admin' && currentRole !== 'workspace' ? (
@@ -1030,15 +1044,25 @@ export default function App() {
             )
           )}
 
-        </main>
+      </main>
+      )}
 
-        {/* 4. Footer with User-Requested Login Button */}
-        <Footer
-          onOpenLoginModal={() => setIsLoginModalOpen(true)}
-          currentRole={currentRole}
+      {/* 4. Footer with User-Requested Login Button */}
+      <Footer
+        onOpenLoginModal={() => setIsLoginModalOpen(true)}
+        currentRole={currentRole}
+        links={citizenMenu(toggles)}
+        setActiveTab={setActiveTab}
+        hasBottomNav={isCitizenView}
+      />
+      {isCitizenView && (
+        <BottomNav
+          activeTab={activeTab}
           setActiveTab={setActiveTab}
-          onOpenSubmitModal={() => setIsSubmitModalOpen(true)}
+          onOpenSubmitModal={openSubmitModal}
+          toggles={toggles}
         />
+      )}
 
         {/* Modals Container */}
 
@@ -1064,20 +1088,16 @@ export default function App() {
           setSubmitCoords(null);
         }}
         onSubmitIdea={handleAddNewIdea}
-        defaultLat={submitCoords?.lat}
-        defaultLng={submitCoords?.lng}
-            hasCoords={!!submitCoords}
-        defaultLocationName={submitCoords?.locationName}
+        pin={submitCoords}
       />
 
       {/* Idea Detail Modal */}
       {selectedDetailSubmission && (
         <IdeaDetailModal
-          isOpen={!!selectedDetailSubmission}
-          submission={selectedDetailSubmission}
+          submission={submissions.find(s => s.id === selectedDetailSubmission.id) || selectedDetailSubmission}
+          isLit={litIds.includes(selectedDetailSubmission.id)}
+          onToggleLight={handleToggleLight}
           onClose={() => setSelectedDetailSubmission(null)}
-          onUpdateStatus={handleUpdateSubmissionStatus}
-          currentRole={currentRole}
         />
       )}
 

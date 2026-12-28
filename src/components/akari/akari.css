@@ -1,0 +1,254 @@
+/* 市民向け画面のデザイン「あかりの町並み」。
+   運営画面（Tailwind）に影響しないよう、すべて ak- 接頭辞のクラスに限定する。 */
+.ak {
+  --ak-ai: #17224a;
+  --ak-ink: #1b1e2b;
+  --ak-main: #c92f18;
+  --ak-soft: #eceef4;
+  --ak-serif: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font: 16px/1.85 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color: var(--ak-ink);
+  background: #fff;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
+.ak :where(*:not(.ak-map *)) { min-width: 0; }
+.ak button { cursor: pointer; touch-action: manipulation; }
+.ak :focus-visible { outline: 3px solid #1463d8; outline-offset: 3px; }
+.ak-night :focus-visible, .ak-join :focus-visible, .ak-vote :focus-visible, .ak-hero :focus-visible, .ak-foot :focus-visible, .ak-nav :focus-visible { outline-color: #fff; }
+.ak-w { max-width: 1200px; margin: 0 auto; padding: clamp(56px, 8vw, 112px) clamp(18px, 4vw, 48px); }
+.ak-h { font: 800 clamp(28px, 4.4vw, 48px)/1.3 var(--ak-serif); margin: 0 0 14px; text-wrap: balance; white-space: pre-line; }
+.ak-h.sm { font-size: clamp(26px, 3.6vw, 42px); }
+.ak-h3 { font: 800 24px/1.45 var(--ak-serif); margin: 10px 0 8px; text-wrap: balance; }
+.ak-lead { max-width: 36em; margin: 0 0 36px; }
+.ak [contenteditable=true] { outline: 2px dashed #f4b731; outline-offset: 4px; }
+
+.ak-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 24px; border: 0; border-radius: 6px; background: var(--ak-main); color: #fff; font-weight: 700; line-height: 1.5; text-decoration: none; transition: transform .2s; }
+.ak-btn:hover { transform: translateY(-2px); }
+.ak-btn:active { transform: scale(.96); }
+.ak-btn[disabled] { opacity: .5; cursor: not-allowed; transform: none; }
+.ak-btn.sub { background: transparent; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor; }
+.ak-btn.white { background: #fff; color: var(--ak-ink); }
+.ak-link { background: none; border: 0; padding: 12px 4px; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+.ak-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.ak-tag { display: inline-block; font-size: 13px; font-weight: 700; line-height: 1.6; padding: 3px 10px; border-radius: 99px; background: var(--ak-soft); color: var(--ak-ink); }
+.ak-bar { display: block; height: 10px; border-radius: 9px; background: rgba(27, 30, 43, .12); overflow: hidden; }
+.ak-bar > i { display: block; height: 100%; border-radius: 9px; background: var(--ak-main); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+.ak-kpi { margin: 12px 0; }
+.ak-kpi > div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.ak-kpi b { white-space: nowrap; flex: none; }
+.ak-note { font-size: 14px; opacity: .8; }
+.ak-art { display: block; width: 100%; height: auto; }
+
+/* ヘッダー */
+.ak-nav { background: var(--ak-ai); color: #fff; }
+.ak-nav-in { display: flex; align-items: center; gap: 4px 14px; min-height: 64px; padding: 4px clamp(16px, 3vw, 40px); }
+.ak-logo { display: flex; align-items: center; gap: 12px; margin-right: auto; padding: 0; border: 0; background: none; color: #fff; font: 800 18px/1.25 var(--ak-serif); text-align: left; min-height: 48px; }
+.ak-logo img { flex: none; width: 40px; height: 40px; background: #fff; border-radius: 6px; object-fit: contain; }
+.ak-nav-links { display: flex; }
+.ak-nav-links button { border: 0; background: none; color: #fff; min-height: 48px; padding: 8px clamp(6px, .8vw, 12px); font-size: 15px; white-space: nowrap; }
+.ak-nav-links button:hover { text-decoration: underline; text-underline-offset: 6px; }
+.ak-nav-links button[aria-current=page] { font-weight: 700; box-shadow: inset 0 -3px #ff8a4a; }
+.ak-nav-cta { flex: none; white-space: nowrap; }
+.ak-menu-btn { display: none; min-width: 48px; min-height: 48px; border: 0; background: none; color: #fff; place-items: center; }
+.ak-drawer { display: grid; padding: 4px 16px 16px; max-height: calc(100dvh - 64px); overflow: auto; }
+.ak-drawer button { min-height: 52px; text-align: left; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .22); background: none; color: #fff; padding: 10px 4px; }
+.ak-drawer button[aria-current=page] { font-weight: 700; }
+.ak-bottom { display: none; }
+
+/* 冒頭 */
+.ak-hero { position: relative; height: calc(100svh - 64px); min-height: 560px; max-height: 960px; overflow: hidden; background: var(--ak-ai) url(/media/yanai-night.jpg) center/cover; color: #fff; }
+.ak-hero > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ak-hero::after { content: ""; position: absolute; inset: auto 0 0; height: 52%; background: linear-gradient(transparent, rgba(10, 15, 38, .88)); pointer-events: none; }
+.ak-noren { position: absolute; z-index: 3; top: 0; left: clamp(16px, 6vw, 96px); display: flex; flex-direction: row-reverse; margin: 0; padding-top: 12px; filter: drop-shadow(0 14px 18px rgba(5, 8, 25, .45)); font-family: var(--ak-serif); font-weight: 800; }
+.ak-noren::before { content: ""; position: absolute; left: -18px; right: -18px; top: 6px; height: 9px; border-radius: 9px; background: linear-gradient(#a97b4c, #5c3a1e); }
+.ak-noren span { writing-mode: vertical-rl; width: clamp(86px, 9.4vw, 132px); height: clamp(330px, 56svh, 500px); padding-top: 34px; display: flex; align-items: center; justify-content: flex-start; font-size: clamp(38px, 6.1svh, 56px); line-height: 1; letter-spacing: .05em; transform-origin: 50% 0; animation: ak-sway 6s ease-in-out infinite; border-left: 1px solid #16295a; position: relative; background: linear-gradient(90deg, rgba(0, 0, 0, .22), transparent 18% 70%, rgba(255, 255, 255, .07) 84%, rgba(0, 0, 0, .18)), #23407e; }
+.ak-noren span::after { content: ""; position: absolute; inset: auto 0 0; height: 34px; background: repeating-linear-gradient(45deg, transparent 0 9px, rgba(255, 255, 255, .9) 9px 11px), repeating-linear-gradient(-45deg, transparent 0 9px, rgba(255, 255, 255, .9) 9px 11px); }
+.ak-noren span:nth-child(2) { animation-delay: -2.1s; }
+.ak-noren span:nth-child(3) { animation-delay: -4s; }
+@keyframes ak-sway { 0%, 100% { transform: skewX(-1.1deg) scaleY(1); } 50% { transform: skewX(1.4deg) scaleY(.985); } }
+.ak-hc { position: absolute; z-index: 3; inset: auto 0 0; padding: 0 clamp(16px, 6vw, 96px) 34px; display: flex; flex-wrap: wrap; gap: 18px 48px; align-items: flex-end; justify-content: space-between; }
+.ak-hc p { margin: 0 0 16px; max-width: 31em; }
+.ak-sky { width: min(340px, 100%); }
+.ak-sky label { display: flex; justify-content: space-between; font-weight: 700; font-size: 15px; }
+.ak-sky input { width: 100%; height: 44px; accent-color: #ff8a4a; margin: 0; cursor: grab; }
+.ak-sky button { background: rgba(10, 15, 38, .6); color: #fff; border: 1px solid rgba(255, 255, 255, .6); border-radius: 6px; min-height: 44px; padding: 6px 16px; font-size: 14px; }
+
+/* 声のあかり */
+.ak-night { background: linear-gradient(#0d1430, var(--ak-ai) 40%, #2b2f66 78%, #6d3f5d); color: #fff; overflow: hidden; }
+.ak-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.ak-filter button { min-height: 44px; padding: 6px 18px; border-radius: 99px; border: 1px solid currentColor; background: none; color: inherit; line-height: 1.5; }
+.ak-filter button[aria-pressed=true] { background: #fff; color: var(--ak-ai); font-weight: 700; border-color: #fff; }
+.ak-string { display: grid; grid-template-columns: repeat(4, 1fr); }
+.ak-lan { position: relative; border: 0; background: none; color: #fff; padding: 46px 8px 26px; transform-origin: 50% 0; animation: ak-swing 5s ease-in-out infinite; line-height: 1.5; align-self: start; }
+.ak-lan::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 30px; border-bottom: 2px solid #55608f; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.ak-lan::after { content: ""; position: absolute; left: 46%; top: 29px; height: 36px; border-left: 2px solid #55608f; }
+.ak-lan svg { position: relative; z-index: 1; display: block; width: min(170px, 82%); margin: 0 auto 6px; }
+.ak-lan i { position: absolute; left: 50%; top: 104px; width: 300px; height: 300px; margin: -150px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 170, 80, .95), rgba(255, 110, 50, .42) 32%, transparent 68%); opacity: var(--g); transition: opacity .8s; pointer-events: none; }
+.ak-lan b, .ak-lan span { position: relative; z-index: 1; }
+.ak-lan b { font-size: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ak-lan span { font-size: 14px; }
+.ak-lan.new { animation: ak-drop 1.4s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes ak-swing { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(1.8deg); } }
+@keyframes ak-drop { from { transform: translateY(-300px) rotate(14deg); } }
+
+/* 共感カード：右へ払うと灯す、左へ払うとつぎ */
+.ak-deck { display: grid; grid-template-columns: 1fr minmax(0, 440px); gap: 32px clamp(32px, 7vw, 100px); align-items: center; margin-top: clamp(48px, 7vw, 96px); }
+.ak-lit { display: flex; gap: 6px; min-height: 56px; align-items: center; flex-wrap: wrap; }
+.ak-lit svg { width: 56px; animation: ak-pop .7s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes ak-pop { from { transform: translateY(-60px) scale(.4); } }
+.ak-stack { position: relative; height: 480px; margin-bottom: 18px; }
+.ak-card { position: absolute; inset: 0; background: #fffaf2; color: var(--ak-ink); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; touch-action: pan-y; cursor: grab; user-select: none; overflow: hidden; transition: transform .45s cubic-bezier(.2, 1.2, .4, 1), opacity .4s; box-shadow: 0 10px 30px rgba(5, 8, 25, .35); }
+.ak-card.drag { transition: none; cursor: grabbing; }
+.ak-card .ak-art { height: 170px; flex: none; border-radius: 8px; margin-bottom: 16px; }
+.ak-card strong { font: 800 22px/1.4 var(--ak-serif); margin: 4px 0 8px; flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ak-card p { margin: 0 0 8px; line-height: 1.7; font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ak-card small { margin-top: auto; font-size: 14px; font-weight: 700; }
+.ak-card u { position: absolute; top: 34px; right: 34px; text-decoration: none; background: var(--ak-main); color: #fff; font-weight: 700; font-size: 20px; padding: 4px 18px; border-radius: 6px; transform: rotate(6deg); opacity: 0; }
+.ak-card u.next { background: var(--ak-ai); transform: rotate(-6deg); }
+.ak-deck-btns { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; }
+.ak-deck-btns .ak-btn { min-height: 56px; }
+
+/* 流れ */
+.ak-flow { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 40px; padding: 0; list-style: none; }
+.ak-flow li { padding: 44px 32px 0 0; position: relative; border-top: 3px solid var(--ak-main); }
+.ak-flow li::before { content: ""; position: absolute; left: 0; top: -13px; width: 23px; height: 23px; border-radius: 50%; background: var(--ak-main); box-shadow: 0 0 0 9px #fbdcd3; }
+.ak-flow p { margin: 0; }
+
+/* プロジェクト */
+.ak-pj { background: #f2ece2; }
+.ak-p1 { display: grid; grid-template-columns: 1.25fr 1fr; background: #fff; border: 0; padding: 0; text-align: left; width: 100%; line-height: 1.75; overflow: hidden; border-radius: 14px; }
+.ak-p1 > span { overflow: hidden; }
+.ak-p1 .im { display: block; height: 100%; min-height: 420px; background: url(/media/yanai-night.jpg) 22% 40%/cover; transition: transform 1.2s; }
+.ak-p1:hover .im { transform: scale(1.05); }
+.ak-p1 .tx { padding: clamp(22px, 3vw, 40px); }
+.ak-p1 strong, .ak-p2 strong { display: block; font: 800 24px/1.45 var(--ak-serif); margin: 10px 0 8px; text-wrap: balance; }
+.ak-p2s { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+.ak-p2 { background: #fff; border: 0; padding: 0 0 22px; text-align: left; border-radius: 14px; overflow: hidden; line-height: 1.75; }
+.ak-p2 .ak-art { transition: transform .8s; }
+.ak-p2:hover .ak-art { transform: scale(1.04); }
+.ak-p2 > span { display: block; padding: 18px 24px 0; position: relative; background: #fff; }
+
+/* 投票 */
+.ak-vote { background: var(--ak-main); color: #fff; }
+.ak-vs { display: flex; gap: 10px; height: 540px; }
+.ak-v { flex: var(--p) 1 0; position: relative; overflow: hidden; border: 0; padding: 0; border-radius: 14px; text-align: left; color: #fff; background: #111; transition: flex-grow .7s cubic-bezier(.2, .9, .3, 1); }
+.ak-v .ak-art { position: absolute; inset: 0; height: 100%; }
+.ak-v:hover, .ak-v:focus-visible { flex-grow: calc(var(--p) + 22); }
+.ak-v > span { position: absolute; inset: auto 0 0; padding: 90px 22px 20px; background: linear-gradient(transparent, rgba(12, 16, 38, .94) 46%); line-height: 1.6; }
+.ak-v strong { display: block; font: 800 21px/1.4 var(--ak-serif); }
+.ak-v em { font: 800 44px/1.1 var(--ak-serif); display: block; }
+
+/* 参加 */
+.ak-join { background: var(--ak-ai); color: #fff; }
+.ak-tk { display: grid; grid-template-columns: 150px 1fr 200px auto; gap: 24px; align-items: center; border-top: 1px solid rgba(255, 255, 255, .3); padding: 22px 0; }
+.ak-tk time { font: 800 40px/1 var(--ak-serif); }
+.ak-tk time small { display: block; font-size: 16px; margin-top: 6px; }
+.ak-tk strong { display: block; font-size: 18px; line-height: 1.5; }
+.ak-tk .ak-bar { background: rgba(255, 255, 255, .2); }
+.ak-tk .ak-bar i { background: #ff9a5c; }
+.ak-tk.past { opacity: .78; }
+
+/* データ */
+.ak-dg { display: grid; grid-template-columns: 1fr 1.1fr; gap: 56px; }
+.ak-words { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; line-height: 1.35; font-family: var(--ak-serif); font-weight: 800; margin: 0; padding: 0; list-style: none; }
+.ak-words small { font: 400 14px "Zen Kaku Gothic New", sans-serif; margin-left: 2px; }
+.ak-nums { display: flex; flex-wrap: wrap; gap: 12px 56px; margin: 0 0 48px; }
+.ak-nums dt { font-size: 15px; }
+.ak-nums dd { margin: 0; font: 800 clamp(36px, 5vw, 56px)/1.15 var(--ak-serif); }
+.ak-list button { display: grid; grid-template-columns: 1fr auto; gap: 12px; width: 100%; min-height: 52px; text-align: left; border: 0; border-bottom: 1px solid #d8dbe4; background: none; padding: 14px 0; line-height: 1.55; }
+.ak-list button:hover { color: var(--ak-main); }
+
+/* フッター */
+.ak-foot { background: #0d1430; color: #fff; }
+.ak-foot .ak-w { padding-block: 44px; display: flex; flex-wrap: wrap; gap: 20px 48px; justify-content: space-between; align-items: center; }
+.ak-foot p { margin: 4px 0 0; max-width: 46em; font-size: 14px; }
+.ak-foot nav { display: flex; flex-wrap: wrap; gap: 0 20px; width: 100%; }
+.ak-foot nav button { border: 0; background: none; color: #fff; min-height: 44px; padding: 8px 0; font-size: 15px; }
+.ak-foot nav button:hover { text-decoration: underline; text-underline-offset: 5px; }
+
+.ak-fab { position: fixed; right: 20px; bottom: 20px; z-index: 30; min-height: 58px; padding: 8px 26px 8px 14px; border-radius: 99px; box-shadow: 0 8px 28px rgba(60, 10, 0, .4); }
+.ak-fab svg { width: 46px; }
+
+/* ダイアログと投稿フォーム */
+.ak-dialog { margin: auto; border: 0; padding: 0; background: #fff; width: min(680px, calc(100vw - 24px)); max-width: none; max-height: min(88dvh, 860px); border-radius: 14px; overflow: auto; overscroll-behavior: contain; line-height: 1.75; }
+.ak-dialog::backdrop { background: rgba(12, 16, 30, .62); }
+.ak-dialog[open] { animation: ak-up .4s cubic-bezier(.2, .9, .3, 1); }
+@keyframes ak-up { from { transform: translateY(40px) scale(.97); opacity: .3; } }
+.ak-dh { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 12px 12px 12px 24px; background: #fff; }
+.ak-dh h2 { margin: 0; font: 800 19px/1.4 var(--ak-serif); }
+.ak-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ak-soft); display: grid; place-items: center; }
+.ak-db { padding: 4px 24px 28px; }
+.ak-db p { margin: 0 0 14px; }
+.ak-db .ak-art { border-radius: 10px; }
+.ak-ttl { font: 800 clamp(22px, 4vw, 28px)/1.4 var(--ak-serif); margin: 10px 0 12px; text-wrap: balance; }
+.ak-h4 { font-weight: 700; margin: 24px 0 8px; }
+.ak-meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 14px 0; font-size: 15px; }
+.ak-meta dt { font-weight: 700; }
+.ak-meta dd { margin: 0; }
+.ak-form { max-width: 680px; }
+.ak-steps { display: flex; gap: 6px; margin: 4px 0 16px; }
+.ak-steps i { flex: 1; height: 6px; border-radius: 9px; background: var(--ak-soft); }
+.ak-steps i.on { background: var(--ak-main); }
+.ak-form fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+.ak-form legend, .ak-lab { display: block; font-weight: 700; margin-bottom: 8px; padding: 0; }
+.ak-req { font-size: 13px; color: var(--ak-main); margin-left: 8px; font-weight: 700; }
+.ak-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ak-chips label { position: relative; }
+.ak-chips input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.ak-chips span { display: flex; align-items: center; min-height: 44px; padding: 6px 16px; border-radius: 6px; background: var(--ak-soft); transition: .2s; }
+.ak-chips input:checked + span { background: var(--ak-main); color: #fff; font-weight: 700; }
+.ak-chips input:focus-visible + span { outline: 3px solid #1463d8; outline-offset: 2px; }
+.ak-f { width: 100%; min-height: 48px; padding: 12px 14px; font-size: 16px; border: 1.5px solid #9a9dac; border-radius: 12px; background: #fff; color: #16181d; line-height: 1.6; }
+textarea.ak-f { min-height: 130px; resize: vertical; }
+.ak-err { color: #b3140a; font-weight: 700; min-height: 1.6em; margin: 0 0 6px; }
+.ak-notice { border-radius: 10px; background: #fdf1d8; color: var(--ak-ink); padding: 12px 16px; margin: 0 0 18px; font-size: 15px; }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ak-p1 .im { animation: ak-pan linear both; animation-timeline: view(); }
+    @keyframes ak-pan { from { background-position: 12% 40%; } to { background-position: 34% 40%; } }
+  }
+}
+@media (max-width: 1099px) {
+  .ak-nav-links { display: none; }
+  .ak-menu-btn { display: grid; }
+}
+@media (max-width: 820px) {
+  .ak-string { grid-template-columns: repeat(2, 1fr); }
+  .ak-flow { grid-template-columns: 1fr; }
+  .ak-flow li { border-top: 0; border-left: 3px solid var(--ak-main); padding: 0 0 32px 32px; margin-left: 12px; }
+  .ak-flow li::before { left: -13px; top: 4px; }
+  .ak-flow .ak-h3 { margin-top: 0; }
+  .ak-p1, .ak-dg, .ak-deck { grid-template-columns: 1fr; }
+  .ak-p1 .im { min-height: 240px; }
+  .ak-vs { flex-direction: column; height: 800px; }
+  .ak-tk { grid-template-columns: 96px 1fr; gap: 10px 16px; }
+  .ak-tk > :nth-child(n+3) { grid-column: 2; }
+  .ak-tk time { font-size: 32px; }
+  .ak-noren span { height: min(47svh, 390px); width: 23vw; font-size: clamp(32px, 5svh, 42px); padding-top: 26px; }
+  .ak-hero::after { height: 66%; background: linear-gradient(transparent, rgba(10, 15, 38, .86) 48%); }
+  .ak-hc { padding-bottom: 86px; }
+  .ak-hc .ak-btn { padding-inline: 18px; }
+  .ak-sky { display: flex; align-items: center; gap: 12px; }
+  .ak-sky label { display: none; }
+  .ak-sky button { flex: none; }
+  .ak-nav-cta, .ak-fab { display: none; }
+  .ak-foot.with-bottom .ak-w { padding-bottom: 110px; }
+  .ak-db { padding: 4px 18px 24px; }
+  .ak-dh { padding-left: 18px; }
+  .ak-bottom { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; background: #fff; box-shadow: 0 -1px 0 #d5d8e0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .ak-bottom button { min-height: 52px; border: 0; background: none; color: var(--ak-ink); font-weight: 700; font-size: 15px; padding: 4px; }
+  .ak-bottom button[aria-current=page] { color: var(--ak-main); box-shadow: inset 0 3px var(--ak-main); }
+  .ak-bottom .ak-btn { background: var(--ak-main); color: #fff; }
+}
+@media (max-width: 560px) {
+  .ak-p2s { grid-template-columns: 1fr; }
+  .ak-logo { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ak *, .ak *::before, .ak *::after, .ak-dialog { animation: none !important; transition: none !important; }
+}
+@media print {
+  .ak-bottom, .ak-fab { display: none !important; }
+}

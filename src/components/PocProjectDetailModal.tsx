@@ -609,7 +609,7 @@ ${r.feedback.improvementPoints.map(q => `- ${q}`).join('\n')}
                       </p>
                     </div>
 
-                    {!showApplyBox && !appliedSuccess && (
+                    {onApplyRecruitment && !showApplyBox && !appliedSuccess && (
                       <button
                         onClick={() => setShowApplyBox(true)}
                         className="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
@@ -629,6 +629,12 @@ ${r.feedback.improvementPoints.map(q => `- ${q}`).join('\n')}
                       </span>
                     ))}
                   </div>
+
+                  {!onApplyRecruitment && (
+                    <p className="text-sm text-slate-700">
+                      このサイトからの応募受付は準備中です。参加を希望される方は、担当の部会へ直接お問い合わせください。
+                    </p>
+                  )}
 
                   {/* Apply Form Dropdown */}
                   {showApplyBox && !appliedSuccess && (
