@@ -25,17 +25,20 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
-import { UserRole } from '../types';
+import { EditableTexts, SectionHeading } from './akari/SectionHeading';
+import { categoryLabel } from '../utils/citizen';
 
-interface InteractiveTownMapProps {
+/** 投稿の文字列を地図の吹き出し（HTML）へ安全に埋め込む */
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+
+interface InteractiveTownMapProps extends EditableTexts {
   submissions?: IdeaSubmission[];
   onVote?: (id: string, type: 'up' | 'down') => void;
   onSelectSubmissionForDetails?: (submission: IdeaSubmission) => void;
   onSelectSubmission?: (submission: IdeaSubmission) => void;
   onOpenSubmitWithCoords?: (lat: number, lng: number, locationName: string) => void;
   onAddNewLocationIdea?: () => void;
-  currentRole?: UserRole;
-  onDeleteSubmission?: (id: string) => void;
 }
 
 // Yanai City Center Coordinates (Between Shirakabe Street & JR Yanai Station)
@@ -135,7 +138,8 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
   onSelectSubmissionForDetails,
   onSelectSubmission,
   onOpenSubmitWithCoords,
-  onAddNewLocationIdea
+  onAddNewLocationIdea,
+  ...editable
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedAgeFilter, setSelectedAgeFilter] = useState<string>('all');
@@ -206,17 +210,17 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
   const getCategoryBadge = (category: CategoryType) => {
     switch (category) {
       case 'value_creation':
-        return <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800 border border-blue-200">新しい価値の創造</span>;
+        return <span className="px-2 py-0.5 rounded text-[13px] font-semibold bg-blue-100 text-blue-800 border border-blue-200">新しい価値の創造</span>;
       case 'improvement':
-        return <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">既存の課題解決</span>;
+        return <span className="px-2 py-0.5 rounded text-[13px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">既存の課題解決</span>;
       case 'traffic_walk':
-        return <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">回遊性・アクセス向上</span>;
+        return <span className="px-2 py-0.5 rounded text-[13px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">回遊性・アクセス向上</span>;
       case 'culture_event':
-        return <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">歴史・文化の活用</span>;
+        return <span className="px-2 py-0.5 rounded text-[13px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">歴史・文化の活用</span>;
       case 'youth_student':
-        return <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">若者・学生の活躍</span>;
+        return <span className="px-2 py-0.5 rounded text-[13px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">若者・学生の活躍</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">地域提案</span>;
+        return <span className="px-2 py-0.5 rounded text-[13px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">{categoryLabel(category)}</span>;
     }
   };
 
@@ -348,7 +352,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
       const landmarkIcon = L.divIcon({
         className: 'custom-landmark-icon',
         html: `
-          <div style="transform: translate(-50%, -100%); cursor: pointer;" class="group">
+          <div style="position: absolute; left: 50%; top: 36px; width: max-content; transform: translate(-50%, -100%); cursor: pointer;" class="group">
             <div style="background-color: ${badgeBg}; color: white; border: 1.5px solid rgba(255,255,255,0.85); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);" class="px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 whitespace-nowrap">
               <span>${labelText}</span>
             </div>
@@ -423,13 +427,13 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
       marker.bindPopup(`
         <div style="font-family: sans-serif; padding: 2px; max-width: 250px;">
           <div style="font-size: 10px; color: ${color}; font-weight: bold; margin-bottom: 2px;">
-            ${sub.locationName}
+            ${escapeHtml(sub.locationName || '')}
           </div>
           <div style="font-weight: bold; color: #0f172a; font-size: 13px; margin-bottom: 4px; line-height: 1.3;">
-            ${sub.title}
+            ${escapeHtml(sub.title || '')}
           </div>
           <div style="font-size: 11px; color: #475569; line-height: 1.4; margin-bottom: 8px; max-height: 60px; overflow: hidden; text-overflow: ellipsis;">
-            ${sub.description}
+            ${escapeHtml(sub.description || '')}
           </div>
           <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 6px; font-size: 11px;">
             <span style="color: #64748b;">共感: <strong style="color: #2563eb;">${sub.upvotes}件</strong></span>
@@ -518,21 +522,12 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
   }, [clickedCoord]);
 
   return (
-    <section id="town-map-section" className="space-y-6">
+    <section id="town-map-section" className="ak">
+      <div className="ak-w ak-map space-y-6">
       
-      {/* Section Header Card */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-900 text-xs font-bold mb-2 border border-blue-200">
-            <MapPin className="w-3.5 h-3.5 text-blue-600" />
-            <span>柳井市まちなか アイデアプロットマップ</span>
-          </div>
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-            柳井市まちなか アイデアプロットマップ
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
-            国土地理院の住宅・町字地図上に町名・字名（白壁の町並み、柳井駅前、柳井津、天神、姫田、古開作など）を正確に表示。地図を拡大・縮小して場所を特定できます。
-          </p>
+          <SectionHeading {...editable} />
         </div>
 
           {/* Action Button: Add Pin / Idea */}
@@ -543,7 +538,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
                 setClickedCoord(defaultCenterPos);
                 handleJumpTo(defaultCenterPos.lat, defaultCenterPos.lng, 17);
               }}
-              className="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-all flex items-center gap-2 cursor-pointer active:scale-98"
+              className="ak-btn"
               title="地図上にピン（📍）を配置し、場所を指定して投稿します"
             >
               <PlusCircle className="w-4 h-4" />
@@ -555,16 +550,16 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
       {/* Filter and Control Bar */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 flex items-center gap-1.5 shadow-xs">
+          <div className="text-[13px] font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 flex items-center gap-1.5 shadow-xs">
             <Filter className="w-3.5 h-3.5 text-blue-600" />
             <span>絞り込み:</span>
           </div>
 
           <button
             onClick={() => setSelectedCategory('all')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
               selectedCategory === 'all'
-                ? 'bg-slate-900 text-white shadow-xs'
+                ? 'bg-[#17224a] text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
@@ -572,7 +567,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           </button>
           <button
             onClick={() => setSelectedCategory('value_creation')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
               selectedCategory === 'value_creation'
                 ? 'bg-blue-700 text-white shadow-xs'
                 : 'bg-blue-50 text-blue-800 hover:bg-blue-100 border border-blue-200'
@@ -582,7 +577,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           </button>
           <button
             onClick={() => setSelectedCategory('improvement')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
               selectedCategory === 'improvement'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200'
@@ -592,7 +587,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           </button>
           <button
             onClick={() => setSelectedCategory('traffic_walk')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
               selectedCategory === 'traffic_walk'
                 ? 'bg-purple-700 text-white shadow-xs'
                 : 'bg-purple-50 text-purple-800 hover:bg-purple-100 border border-purple-200'
@@ -602,7 +597,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           </button>
           <button
             onClick={() => setSelectedCategory('culture_event')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
               selectedCategory === 'culture_event'
                 ? 'bg-indigo-700 text-white shadow-xs'
                 : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100 border border-indigo-200'
@@ -612,7 +607,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           </button>
           <button
             onClick={() => setSelectedCategory('youth_student')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-[13px] font-bold transition-all cursor-pointer ${
               selectedCategory === 'youth_student'
                 ? 'bg-emerald-700 text-white shadow-xs'
                 : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
@@ -624,11 +619,11 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
 
         {/* Demographic Quick Filter */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 font-medium whitespace-nowrap">属性:</span>
+          <span className="text-[13px] text-slate-500 font-medium whitespace-nowrap">属性:</span>
           <select
             value={selectedAgeFilter}
             onChange={(e) => setSelectedAgeFilter(e.target.value)}
-            className="text-xs px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 font-medium"
+            aria-label="投稿者の属性で絞り込む" className="text-base min-h-11 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 font-medium"
           >
             <option value="all">全年代・全居住地</option>
             <option value="teens">🎓 高校生（柳井学園・柳井高）</option>
@@ -653,21 +648,21 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                   <span>柳井市中心市街地 実地住宅地図</span>
-                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                  <span className="text-[13px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                     国土地理院・町字名表示
                   </span>
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[13px] text-slate-500">
                   ズームで小字・番地・建物まで特定可能 / 地図内クリックで位置指定
                 </p>
               </div>
             </div>
 
             {/* Map Layer Switcher Tabs */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[13px] font-semibold">
               <button
                 onClick={() => setActiveTileLayer('osm')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`min-h-11 px-3 py-1 rounded-lg transition-all cursor-pointer ${
                   activeTileLayer === 'osm' ? 'bg-white text-slate-900 font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="OpenStreetMap"
@@ -676,7 +671,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               </button>
               <button
                 onClick={() => setActiveTileLayer('gsi_std')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`min-h-11 px-3 py-1 rounded-lg transition-all cursor-pointer ${
                   activeTileLayer === 'gsi_std' ? 'bg-white text-slate-900 font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="国土地理院 標準地図（町字名・住宅地盤が最も詳細）"
@@ -685,7 +680,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               </button>
               <button
                 onClick={() => setActiveTileLayer('gsi_photo')}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`min-h-11 px-3 py-1 rounded-lg transition-all cursor-pointer ${
                   activeTileLayer === 'gsi_photo' ? 'bg-white text-slate-900 font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="国土地理院 航空写真"
@@ -696,37 +691,37 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           </div>
 
           {/* Quick Area Focus Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 no-scrollbar text-xs">
-            <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap mr-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 no-scrollbar text-[13px]">
+            <span className="text-[13px] font-bold text-slate-500 whitespace-nowrap mr-1">
               注目エリア:
             </span>
             <button
               onClick={() => handleJumpTo(33.9682, 132.1078, 17)}
-              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold border border-indigo-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
+              className="min-h-11 px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold border border-indigo-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
             >
               <span>🏮 白壁の町並み</span>
             </button>
             <button
               onClick={() => handleJumpTo(33.9626, 132.1025, 17)}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
+              className="min-h-11 px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold border border-slate-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
             >
               <span>🚆 JR柳井駅前</span>
             </button>
             <button
               onClick={() => handleJumpTo(33.9655, 132.1050, 17)}
-              className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold border border-blue-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
+              className="min-h-11 px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold border border-blue-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
             >
               <span>🌊 柳井川水辺</span>
             </button>
             <button
               onClick={() => handleJumpTo(33.9715, 132.1040, 16)}
-              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold border border-emerald-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
+              className="min-h-11 px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold border border-emerald-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
             >
               <span>🎓 柳井学園・柳井高</span>
             </button>
             <button
               onClick={() => handleJumpTo(33.9535, 132.1280, 16)}
-              className="px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold border border-cyan-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
+              className="min-h-11 px-3 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-900 font-bold border border-cyan-200 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1"
             >
               <span>🚢 柳井港・松山航路</span>
             </button>
@@ -744,7 +739,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               {/* Zoom In Button */}
               <button
                 onClick={handleZoomIn}
-                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                className="w-11 h-11 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                 title="地図を拡大する"
               >
                 <ZoomIn className="w-4 h-4" />
@@ -753,7 +748,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               {/* Zoom Out Button */}
               <button
                 onClick={handleZoomOut}
-                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                className="w-11 h-11 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                 title="地図を縮小する"
               >
                 <ZoomOut className="w-4 h-4" />
@@ -764,7 +759,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               {/* Reset to Yanai Center */}
               <button
                 onClick={handleResetView}
-                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                className="w-11 h-11 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                 title="初期位置（柳井市中心部）に戻る"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -773,7 +768,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               {/* Fullscreen Toggle */}
               <button
                 onClick={() => setIsFullscreen(!isFullscreen)}
-                className="w-8 h-8 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                className="w-11 h-11 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 flex items-center justify-center transition-all cursor-pointer active:scale-95"
                 title={isFullscreen ? '通常表示に戻す' : '地図を全画面拡大する'}
               >
                 {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -781,7 +776,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
             </div>
 
             {/* Current Zoom & Town Marker Indicator at Top Left */}
-            <div className="absolute top-3 left-3 z-30 bg-slate-900/90 backdrop-blur-md text-white text-[11px] px-3 py-1.5 rounded-xl border border-slate-700 flex items-center gap-2 shadow-md">
+            <div className="absolute top-3 left-3 z-30 bg-slate-900/90 backdrop-blur-md text-white text-[13px] px-3 py-1.5 rounded-xl border border-slate-700 flex items-center gap-2 shadow-md">
               <Navigation2 className="w-3.5 h-3.5 text-amber-400" />
               <span>山口県柳井市まちなかエリア (ズーム: {currentZoom})</span>
             </div>
@@ -791,28 +786,28 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               <div className="absolute bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-88 z-30 bg-white/95 backdrop-blur-md p-4 rounded-2xl border-2 border-blue-500 shadow-2xl text-slate-900 animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-6 h-6 rounded-lg bg-rose-500 text-white flex items-center justify-center text-xs shrink-0 shadow-xs">
+                    <span className="w-6 h-6 rounded-lg bg-rose-500 text-white flex items-center justify-center text-[13px] shrink-0 shadow-xs">
                       📍
                     </span>
                     <div>
-                      <div className="text-xs font-black text-slate-900">
+                      <div className="text-[13px] font-black text-slate-900">
                         ピン指定地点
                       </div>
-                      <div className="text-[10px] text-slate-500 font-mono">
+                      <div className="text-[13px] text-slate-500 font-mono">
                         緯度: {clickedCoord.lat.toFixed(5)} / 経度: {clickedCoord.lng.toFixed(5)}
                       </div>
                     </div>
                   </div>
                   <button 
                     onClick={() => setClickedCoord(null)}
-                    className="p-1 text-slate-400 hover:text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-100 cursor-pointer"
+                    className="p-1 text-slate-400 hover:text-slate-700 text-[13px] font-bold rounded-lg hover:bg-slate-100 cursor-pointer"
                     title="ピン指定を解除"
                   >
                     ✕
                   </button>
                 </div>
 
-                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed mb-3">
+                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[13px] text-amber-900 leading-relaxed mb-3">
                   <span className="font-bold">💡 ピンの調整:</span> 地図上の赤ピン（📍）はドラッグして位置を微調整できます。投稿フォームではこのピン位置が保存され、エリア名は手描き（自由入力）できます。
                 </div>
 
@@ -827,14 +822,14 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
                       }
                       setClickedCoord(null);
                     }}
-                    className="flex-1 py-2 px-3 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white rounded-xl text-xs font-bold transition-all text-center cursor-pointer shadow-md hover:shadow-lg active:scale-95 flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2 px-3 bg-[#c92f18] text-white rounded-xl text-[13px] font-bold transition-all text-center cursor-pointer shadow-md hover:shadow-lg active:scale-95 flex items-center justify-center gap-1.5"
                   >
                     <span>このピン位置でアイデア投稿</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => setClickedCoord(null)}
-                    className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium cursor-pointer"
+                    className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[13px] font-medium cursor-pointer"
                   >
                     解除
                   </button>
@@ -843,10 +838,10 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
             )}
 
             {/* Map Legend Overlay at Bottom Left */}
-            <div className="hidden sm:block absolute bottom-3 left-3 bg-white/95 backdrop-blur-md p-2.5 rounded-xl border border-slate-200 text-[10px] space-y-1 shadow-md z-30 pointer-events-auto">
+            <div className="hidden sm:block absolute bottom-3 left-3 bg-white/95 backdrop-blur-md p-2.5 rounded-xl border border-slate-200 text-[13px] space-y-1 shadow-md z-30 pointer-events-auto">
               <div className="font-bold text-slate-900 border-b border-slate-100 pb-1 flex items-center justify-between gap-3">
                 <span>地図の凡例</span>
-                <span className="text-[9px] text-slate-400 font-normal">ピンをクリックで詳細</span>
+                <span className="text-[13px] text-slate-400 font-normal">ピンをクリックで詳細</span>
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-0.5">
                 <div className="flex items-center gap-1.5">
@@ -873,19 +868,19 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
           {/* Selected Pin Quick Preview Box */}
           {selectedItem && (
             <div className="mt-3 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 transition-all">
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <div className="flex items-center gap-2">
                   {getCategoryBadge(selectedItem.category)}
-                  <span className="text-xs text-slate-600 font-bold flex items-center gap-1">
+                  <span className="text-[13px] text-slate-600 font-bold flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-rose-500" />
                     {selectedItem.locationName}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-lg border border-emerald-200">
+                  <span className="text-[13px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-lg border border-emerald-200">
                     期待度: {selectedItem.expectationScore}点
                   </span>
-                  <span className="text-[11px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-lg border border-blue-200">
+                  <span className="text-[13px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-lg border border-blue-200">
                     実現性: {selectedItem.feasibilityScore}点
                   </span>
                 </div>
@@ -894,12 +889,12 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               <h4 className="text-sm font-bold text-slate-900 mb-1 leading-snug">
                 {selectedItem.title}
               </h4>
-              <p className="text-xs text-slate-600 line-clamp-2 mb-3 leading-relaxed">
+              <p className="text-[13px] text-slate-600 line-clamp-2 mb-3 leading-relaxed">
                 {selectedItem.description}
               </p>
 
-              <div className="flex items-center justify-between pt-2 border-t border-blue-200/60">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-blue-200/60">
+                <div className="flex items-center gap-2 text-[13px] text-slate-500">
                   <span>投稿者: <strong className="text-slate-800">{selectedItem.authorName}</strong></span>
                   <span>({selectedItem.organization || '市民有志'})</span>
                 </div>
@@ -907,14 +902,14 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={(e) => handleVoteClick(selectedItem.id, 'up', e)}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-bold bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 shadow-2xs cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 min-h-11 px-4 py-1 rounded-xl text-[13px] font-bold bg-white hover:bg-blue-100 text-blue-700 border border-blue-300 shadow-2xs cursor-pointer transition-colors"
                   >
                     <ThumbsUp className="w-3.5 h-3.5" />
                     <span>共感 ({selectedItem.upvotes})</span>
                   </button>
                   <button
                     onClick={() => handleSelectDetails(selectedItem)}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-bold bg-indigo-900 hover:bg-indigo-950 text-white shadow-2xs cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 min-h-11 px-4 py-1 rounded-xl text-[13px] font-bold bg-[#17224a] text-white shadow-2xs cursor-pointer transition-colors"
                   >
                     <span>詳細</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -934,7 +929,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
               <Sparkles className="w-4 h-4 text-amber-500" />
               <span>プロット済みアイデア ({filteredSubmissions.length}件)</span>
             </h3>
-            <span className="text-[11px] text-slate-500">カード選択で地図フォーカス</span>
+            <span className="text-[13px] text-slate-500">カード選択で地図フォーカス</span>
           </div>
 
           {/* Cards Scroll Container */}
@@ -959,58 +954,58 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
                       : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-1.5">
                       {getCategoryBadge(sub.category)}
                       {sub.status === 'reflected' && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-0.5">
+                        <span className="px-2 py-0.5 rounded text-[13px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-0.5">
                           <CheckCircle2 className="w-3 h-3" />
                           計画反映済
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-400">{sub.createdAt}</span>
+                    <span className="text-[13px] text-slate-400">{sub.createdAt}</span>
                   </div>
 
                   <h4 className="text-sm font-bold text-slate-900 leading-snug mb-1.5">
                     {sub.title}
                   </h4>
                   
-                  <div className="text-xs font-semibold text-slate-500 mb-2 flex items-center gap-1">
+                  <div className="text-[13px] font-semibold text-slate-500 mb-2 flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                     <span>{sub.locationName}</span>
                   </div>
 
-                  <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed mb-3">
+                  <p className="text-[13px] text-slate-600 line-clamp-3 leading-relaxed mb-3">
                     {sub.description}
                   </p>
 
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1 mb-3">
                     {sub.tags.map((t, idx) => (
-                      <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                      <span key={idx} className="text-[13px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
                         #{t}
                       </span>
                     ))}
                   </div>
 
                   {/* Footer Stats & Actions */}
-                  <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs">
-                    <div className="text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-[13px]">
+                    <div className="text-[13px] text-slate-500">
                       <span className="font-bold text-slate-800">{sub.authorName}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={(e) => handleVoteClick(sub.id, 'up', e)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-11 px-3 py-1 rounded-lg text-[13px] font-bold bg-slate-50 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
                       >
                         <ThumbsUp className="w-3 h-3 text-blue-600" />
                         <span>{sub.upvotes}</span>
                       </button>
                       <button
                         onClick={(e) => handleVoteClick(sub.id, 'down', e)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-11 px-3 py-1 rounded-lg text-[13px] font-semibold bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200 transition-colors cursor-pointer"
                         title="慎重・要検討"
                       >
                         <ThumbsDown className="w-3 h-3 text-slate-400" />
@@ -1021,7 +1016,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
                           e.stopPropagation();
                           handleSelectDetails(sub);
                         }}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                        aria-label="詳細を見る" className="min-w-11 min-h-11 grid place-items-center rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors cursor-pointer"
                         title="詳細モーダルを開く"
                       >
                         <Eye className="w-4 h-4" />
@@ -1036,6 +1031,7 @@ export const InteractiveTownMap: React.FC<InteractiveTownMapProps> = ({
 
       </div>
 
+      </div>
     </section>
   );
 };

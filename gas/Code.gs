@@ -90,7 +90,7 @@ function doPost(e) {
         calculatedScores.feasibilityScore,           // 実現可能性 (0-100)
         1,                                           // 共感数 (初期値1)
         0,                                           // 要検討数
-        'approved',                                  // ステータス (即時公開または 'in_review')
+        'pending',                                   // ステータス（運営が承認するまで公開しない）
         Utilities.formatDate(new Date(), 'JST', 'yyyy/MM/dd HH:mm'),
         (contents.tags || ['まちなか共創']).join(','),
         calculatedScores.priorityZone                // 2軸ゾーン判定
@@ -100,7 +100,7 @@ function doPost(e) {
       
       return ContentService.createTextOutput(JSON.stringify({
         status: 'success',
-        message: 'アイデアを受付・登録しました',
+        message: 'アイデアを受け付けました。運営の確認後に公開します',
         id: id,
         scores: calculatedScores
       })).setMimeType(ContentService.MimeType.JSON);

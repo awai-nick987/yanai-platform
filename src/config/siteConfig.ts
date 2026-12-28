@@ -6,8 +6,10 @@
  * コードの深層を触らずにこのファイル1つで即座に変更・反映できるように設計されています。
  */
 
+import { SystemSettings } from '../types';
+
 export interface SectionConfigItem {
-  id: 'hero' | 'projects' | 'vision' | 'town_map' | 'recruitment' | 'submit_idea' | 'citizen_dashboard' | 'about' | 'idobata';
+  id: 'hero' | 'voices' | 'projects' | 'vision' | 'town_map' | 'recruitment' | 'submit_idea' | 'citizen_dashboard' | 'about' | 'idobata';
   name: string;
   enabled: boolean;
 }
@@ -38,27 +40,15 @@ export const SITE_CONFIG = {
   // ※ 配列の順番を入れ替えるだけで、トップページのセクション並び順が即時変更されます
   homeSectionOrder: [
     { id: 'hero', name: 'ヒーローヘッダー', enabled: true },
+    { id: 'voices', name: 'みんなの声（ちょうちん・共感カード）', enabled: true },
+    { id: 'submit_idea', name: '声が計画になるまで・投稿', enabled: true },
     { id: 'projects', name: '実証実験（PoC）プロジェクト', enabled: true },
     { id: 'vision', name: 'まちの未来ビジョン投票', enabled: true },
     { id: 'town_map', name: 'まちなか共創マップ', enabled: true },
     { id: 'idobata', name: 'まちなか井戸端会議（助走期記録）', enabled: false }, // 初期状態: 非表示
     { id: 'recruitment', name: '共創サポーター・要員募集', enabled: true },
-    { id: 'submit_idea', name: 'アイデア・ご意見投稿', enabled: true },
     { id: 'citizen_dashboard', name: '市民投稿オープンデータ分析', enabled: true }
   ] as SectionConfigItem[],
-
-  // ナビゲーションメニュー定義（ヘッダータブ）
-  navigationTabs: [
-    { key: 'home', label: 'トップ' },
-    { key: 'about', label: '基本計画とは' },
-    { key: 'projects', label: '実証プロジェクト' },
-    { key: 'vision', label: 'ビジョン投票' },
-    { key: 'idobata', label: 'まちなか井戸端会議', toggleKey: 'idobata' }, // 非表示制御対応
-    { key: 'recruitment', label: 'サポーター募集' },
-    { key: 'submit_idea', label: 'アイデア投稿' },
-    { key: 'citizen_dashboard', label: 'データ分析' },
-    { key: 'workspace', label: '推進WGカンバン', restricted: 'wg' } // 準備会・行政向け
-  ],
 
   // 外部サービス・無料連携設定
   integrations: {
@@ -72,3 +62,21 @@ export const SITE_CONFIG = {
     adminSpreadsheetUrl: 'https://docs.google.com/spreadsheets/d/your-spreadsheet-id/edit',
   }
 };
+
+type SectionToggles = SystemSettings['frontendSectionToggles'];
+
+/** 市民向けページの一覧（ヘッダー・フッターのメニュー、URL、公開設定で共通に使う） */
+export const CITIZEN_PAGES: { key: keyof SectionToggles; label: string }[] = [
+  { key: 'voices', label: 'みんなの声' },
+  { key: 'projects', label: 'プロジェクト' },
+  { key: 'vision', label: 'ビジョン投票' },
+  { key: 'recruitment', label: '参加する' },
+  { key: 'citizen_dashboard', label: 'データ' },
+  { key: 'idobata', label: '井戸端会議' },
+  { key: 'about', label: 'このサイトについて' },
+  { key: 'submit_idea', label: '意見投稿' }
+];
+
+/** 公開中のページだけをメニューに出す（意見投稿は専用ボタンがあるため除く） */
+export const citizenMenu = (toggles?: SectionToggles) =>
+  CITIZEN_PAGES.filter(p => p.key !== 'submit_idea' && (toggles?.[p.key] ?? p.key !== 'idobata'));
