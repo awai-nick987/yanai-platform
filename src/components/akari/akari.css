@@ -210,7 +210,7 @@ textarea.ak-f { min-height: 130px; resize: vertical; }
     @keyframes ak-pan { from { background-position: 12% 40%; } to { background-position: 34% 40%; } }
   }
 }
-@media (max-width: 1099px) {
+@media (max-width: 1199px) {
   .ak-nav-links { display: none; }
   .ak-menu-btn { display: grid; }
 }
