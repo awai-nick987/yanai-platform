@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { UserRole, SystemSettings } from '../types';
 import { BarChart3, FileSpreadsheet, Menu, ShieldCheck, X } from 'lucide-react';
 import { citizenMenu } from '../config/siteConfig';
+import { clearAuthSession } from '../services/authService';
 
 interface NavbarProps {
   currentRole: UserRole;
@@ -56,8 +57,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {currentRole === 'admin' ? '行政・管理者 (Admin)' : currentRole === 'workspace' ? '推進メンバー (Member)' : '募集担当 (Recruiter)'}
               </span>
             </span>
-            <span className="hidden lg:inline-block text-slate-600">|</span>
-            <span className="hidden lg:inline-block text-slate-300 text-[11px]">
+            <span className="hidden xl:inline-block text-slate-600">|</span>
+            <span className="hidden xl:inline-block text-slate-300 text-[11px]">
               分析・データ出力・管理機能が有効です
             </span>
           </div>
@@ -162,6 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               onClick={() => {
+                clearAuthSession();
                 setCurrentRole('citizen');
                 setActiveTab('home');
               }}

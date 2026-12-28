@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { PocProject, PocReport } from '../types';
+import { Application } from '../services/gasService';
+import { ApplicationForm } from './ApplicationForm';
+import { parseEventDate } from '../utils/citizen';
 import { PocKpiProgressSection } from './PocKpiProgressBar';
 import { 
   X, 
@@ -12,7 +15,6 @@ import {
   TrendingUp, 
   Users, 
   ArrowRight, 
-  CheckCircle2, 
   Heart, 
   Share2, 
   Bookmark, 
@@ -20,7 +22,6 @@ import {
   Layers, 
   ChevronRight,
   UserPlus,
-  Send,
   Flag,
   FileText,
   Printer,
@@ -38,7 +39,7 @@ interface PocProjectDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLikeProject?: (id: string) => void;
-  onApplyRecruitment?: (projectId: string, role: string) => void;
+  onApplyRecruitment?: (application: Application) => Promise<boolean>;
   onEditProject?: (project: PocProject) => void;
   onOpenReportWizard?: (project: PocProject) => void;
   isLeader?: boolean;
@@ -56,14 +57,14 @@ export const PocProjectDetailModal: React.FC<PocProjectDetailModalProps> = ({
 }) => {
   const [hasLiked, setHasLiked] = useState(false);
   const [showApplyBox, setShowApplyBox] = useState(false);
-  const [selectedRole, setSelectedRole] = useState('');
-  const [applicantName, setApplicantName] = useState('');
-  const [applicantEmail, setApplicantEmail] = useState('');
-  const [appliedSuccess, setAppliedSuccess] = useState(false);
   const [copiedReportMd, setCopiedReportMd] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'report'>('details');
 
   if (!isOpen || !project) return null;
+
+  // 実施期間が過ぎたプロジェクトでは、メンバーを募集しない
+  const period = parseEventDate(project.what.period);
+  const hasEnded = project.status === 'completed' || (!!period && period.last < new Date());
 
   const handleLike = () => {
     if (!hasLiked && onLikeProject) {
@@ -75,20 +76,6 @@ export const PocProjectDetailModal: React.FC<PocProjectDetailModalProps> = ({
         origin: { y: 0.7 }
       });
     }
-  };
-
-  const handleApply = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!applicantName.trim()) return;
-    if (onApplyRecruitment) {
-      onApplyRecruitment(project.id, selectedRole || project.recruitment.targetRoles[0] || 'サポーター');
-    }
-    setAppliedSuccess(true);
-    confetti({
-      particleCount: 70,
-      spread: 70,
-      origin: { y: 0.6 }
-    });
   };
 
   const handleCopyReport = () => {
@@ -593,7 +580,7 @@ ${r.feedback.improvementPoints.map(q => `- ${q}`).join('\n')}
               </div>
 
               {/* Member Recruitment Box */}
-              {project.recruitment.isRecruiting && (
+              {project.recruitment.isRecruiting && !hasEnded && (
                 <div className="bg-gradient-to-r from-amber-500/10 via-indigo-500/10 to-blue-500/10 rounded-2xl p-6 border-2 border-amber-400 shadow-md space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
@@ -609,7 +596,7 @@ ${r.feedback.improvementPoints.map(q => `- ${q}`).join('\n')}
                       </p>
                     </div>
 
-                    {onApplyRecruitment && !showApplyBox && !appliedSuccess && (
+                    {onApplyRecruitment && !showApplyBox && (
                       <button
                         onClick={() => setShowApplyBox(true)}
                         className="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
@@ -636,69 +623,14 @@ ${r.feedback.improvementPoints.map(q => `- ${q}`).join('\n')}
                     </p>
                   )}
 
-                  {/* Apply Form Dropdown */}
-                  {showApplyBox && !appliedSuccess && (
-                    <form onSubmit={handleApply} className="p-4 rounded-xl bg-white border border-slate-300 shadow-sm space-y-3 animate-in fade-in">
-                      <h5 className="text-xs font-bold text-slate-900">参加エントリー入力</h5>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                        <div>
-                          <label className="block text-[10px] text-slate-500 font-bold mb-0.5">希望の役割</label>
-                          <select
-                            value={selectedRole}
-                            onChange={(e) => setSelectedRole(e.target.value)}
-                            className="w-full p-2 rounded-lg border border-slate-300 text-xs bg-slate-50"
-                          >
-                            {project.recruitment.targetRoles.map((r, i) => (
-                              <option key={i} value={r}>{r}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-slate-500 font-bold mb-0.5">お名前 / ニックネーム *</label>
-                          <input
-                            type="text"
-                            required
-                            placeholder="例：柳井 太郎"
-                            value={applicantName}
-                            onChange={(e) => setApplicantName(e.target.value)}
-                            className="w-full p-2 rounded-lg border border-slate-300 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-slate-500 font-bold mb-0.5">連絡先（メールアドレス等）</label>
-                          <input
-                            type="email"
-                            placeholder="example@yanai-city.jp"
-                            value={applicantEmail}
-                            onChange={(e) => setApplicantEmail(e.target.value)}
-                            className="w-full p-2 rounded-lg border border-slate-300 text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => setShowApplyBox(false)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-100"
-                        >
-                          キャンセル
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-4 py-1.5 rounded-lg bg-indigo-900 text-white font-bold text-xs flex items-center gap-1 shadow-sm"
-                        >
-                          <Send className="w-3.5 h-3.5 text-amber-300" />
-                          <span>エントリーを送信</span>
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {appliedSuccess && (
-                    <div className="p-3 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700" />
-                      <span>実証実験メンバーへのエントリーを受付ました！リーダーより追ってご連絡いたします。</span>
+                  {onApplyRecruitment && showApplyBox && (
+                    <div className="ak p-4 rounded-xl bg-white border border-slate-300 shadow-sm">
+                      <ApplicationForm
+                        postId={project.id}
+                        postTitle={project.title}
+                        roles={project.recruitment.targetRoles}
+                        onApply={onApplyRecruitment}
+                      />
                     </div>
                   )}
                 </div>

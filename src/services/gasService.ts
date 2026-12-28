@@ -87,3 +87,56 @@ export async function upvoteIdeaToGas(id: string): Promise<boolean> {
     return false;
   }
 }
+
+// ---- ビジョン投票とサポーター応募 -------------------------------------
+/** スプレッドシートにある件数。応募者の氏名や連絡先は含まない */
+export interface SheetCounts {
+  visionVotes: Record<string, number>;
+  applications: Record<string, number>;
+}
+
+export interface Application {
+  /** 送り直しても1件として扱うための番号 */
+  requestId: string;
+  postId: string;
+  postTitle: string;
+  name: string;
+  contact: string;
+  role: string;
+  memo: string;
+}
+
+/** 接続先が未設定、または投票と応募に対応していない古い版のときは null */
+export async function fetchSheetCounts(): Promise<SheetCounts | null> {
+  if (!GAS_API_ENDPOINT) return null;
+  try {
+    const res = await fetch(`${GAS_API_ENDPOINT}?action=get_counts`);
+    const json = await res.json();
+    if (json.status !== 'success' || !json.visionVotes || !json.applications) return null;
+    return { visionVotes: json.visionVotes, applications: json.applications };
+  } catch (err) {
+    console.warn('[GAS Service] 投票数と応募数を取得できませんでした:', err);
+    return null;
+  }
+}
+
+async function postToSheet(body: Record<string, unknown>): Promise<boolean> {
+  if (!GAS_API_ENDPOINT) return false;
+  try {
+    const res = await fetch(GAS_API_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // GAS CORS対策
+      body: JSON.stringify(body)
+    });
+    return (await res.json()).status === 'success';
+  } catch (err) {
+    console.error('[GAS Service] 保存できませんでした:', err);
+    return false;
+  }
+}
+
+export const saveVisionVote = (visionId: string, visionTitle: string, voterId: string) =>
+  postToSheet({ action: 'vote_vision', visionId, visionTitle, voterId });
+
+export const saveApplication = (application: Application) =>
+  postToSheet({ action: 'apply', ...application });
