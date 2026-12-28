@@ -11,16 +11,20 @@
  *
  * 【導入手順】
  * 1. Googleドライブで新規スプレッドシートを作成し、名前を「柳井市まちなか夢プラン_管理台帳」にします。
- * 2. 以下のシートを作成します：
- *    - 「ideas」シート（市民投稿データ）
- *    - 「votes」シート（ビジョン投票・共感数）
- *    - 「summary」シート（毎晩3時自動集計結果）
- *    - 「settings」シート（フロント公開設定）
- * 3. ツール > スクリプトエディタ を開き、このコードを貼り付けます。
+ * 2. シートは必要になったときに自動で作られます（手動で用意する必要はありません）：
+ *    - 「ideas」（市民投稿データ）
+ *    - 「summary」（毎晩3時自動集計結果）
+ *    - 「ビジョン投票」（1票1行）
+ *    - 「サポーター応募」（応募者の名簿。氏名と連絡先を含むため、共有相手を運営に限ってください）
+ * 3. 拡張機能 > Apps Script を開き、このコードを貼り付けます。
  * 4. デプロイ > 新しいデプロイ > 種類: ウェブアプリ
  *    - 次のユーザーとして実行: 自分
  *    - アクセスできるユーザー: 全員（匿名ユーザーを含む）
  * 5. 発行された「ウェブアプリURL」をフロントエンドの環境変数または設定に設定します。
+ *
+ * 【コードを更新したとき】
+ * デプロイ > デプロイを管理 > 編集（鉛筆） > バージョン「新バージョン」 > デプロイ
+ * 「新しいデプロイ」を選ぶとURLが変わり、サイトとつながらなくなります。
  */
 
 // ==========================================
@@ -49,6 +53,15 @@ function doGet(e) {
       
       return ContentService.createTextOutput(JSON.stringify(response))
         .setMimeType(ContentService.MimeType.JSON);
+    }
+    
+    // 投票数と応募数だけを返す。応募者の氏名・連絡先は、どのGETでも返さない
+    if (action === 'get_counts') {
+      return jsonOutput({
+        status: 'success',
+        visionVotes: countByColumn(ss.getSheetByName(VISION_SHEET), 2),
+        applications: countByColumn(ss.getSheetByName(APPLICATION_SHEET), 3, 9, 'キャンセル')
+      });
     }
     
     return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Unknown action' }))
@@ -106,6 +119,9 @@ function doPost(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
     
+    if (action === 'vote_vision') return jsonOutput(saveVisionVote(ss, contents));
+    if (action === 'apply') return jsonOutput(saveApplication(ss, contents));
+    
     // 共感（いいね）投票の加算
     if (action === 'upvote') {
       const ideasSheet = ss.getSheetByName('ideas');
@@ -132,6 +148,109 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
       .setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+// ==========================================
+// 2-2. ビジョン投票とサポーター応募の保存
+// ==========================================
+const VISION_SHEET = 'ビジョン投票';
+const APPLICATION_SHEET = 'サポーター応募';
+
+function saveVisionVote(ss, contents) {
+  const visionId = cleanText(contents.visionId, 60);
+  const voterId = cleanText(contents.voterId, 60);
+  if (!visionId || !voterId) return { status: 'error', message: '投票の内容が足りません' };
+  
+  return withLock(function () {
+    const sheet = ensureSheet(ss, VISION_SHEET, ['受付日時', '案ID', '案の名称', '投票者番号（ブラウザごと）']);
+    // 同じブラウザからの2票目は数えない（通信のやり直しで重複しないようにする）
+    if (!hasRow(sheet, { 4: voterId })) {
+      appendTextRow(sheet, [nowText(), visionId, cleanText(contents.visionTitle, 120), voterId]);
+    }
+    return { status: 'success' };
+  });
+}
+
+function saveApplication(ss, contents) {
+  const postId = cleanText(contents.postId, 60);
+  const name = cleanText(contents.name, 60);
+  const contact = cleanText(contents.contact, 120);
+  if (!postId || !name || !contact) return { status: 'error', message: 'お名前と連絡先を入力してください' };
+  
+  return withLock(function () {
+    const sheet = ensureSheet(ss, APPLICATION_SHEET, [
+      '受付日時', '受付番号', '募集ID', '募集名', 'お名前', '連絡先', '希望する役割', 'メモ', '対応状況'
+    ]);
+    // 同じ受付番号は、通信のやり直しで届いた同じ応募なので2行にしない
+    const requestId = cleanText(contents.requestId, 60) || Utilities.getUuid();
+    if (!hasRow(sheet, { 2: requestId })) {
+      appendTextRow(sheet, [
+        nowText(), requestId, postId, cleanText(contents.postTitle, 120), name, contact,
+        cleanText(contents.role, 60), cleanText(contents.memo, 500), '未対応'
+      ]);
+    }
+    return { status: 'success' };
+  });
+}
+
+function jsonOutput(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function nowText() {
+  return Utilities.formatDate(new Date(), 'JST', 'yyyy/MM/dd HH:mm');
+}
+
+function cleanText(value, maxLength) {
+  return String(value === undefined || value === null ? '' : value).trim().slice(0, maxLength);
+}
+
+// 同時に届いた投票・応募が、同じ行に書き込まれるのを防ぐ
+function withLock(work) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const result = work();
+    SpreadsheetApp.flush();
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function ensureSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+// 先頭に ' を付けて文字列として書く。電話番号の先頭の0が消えることと、
+// 「=」で始まる入力が数式として実行されることを防ぐ（' はセルには表示されない）
+function appendTextRow(sheet, values) {
+  sheet.appendRow(values.map(function (v) { return v === '' ? '' : "'" + v; }));
+}
+
+// conditions は { 列番号(1始まり): 値 }
+function hasRow(sheet, conditions) {
+  return sheet.getDataRange().getValues().slice(1).some(function (row) {
+    return Object.keys(conditions).every(function (col) { return String(row[col - 1]) === conditions[col]; });
+  });
+}
+
+// 列の値ごとの件数。skipColumn が skipValue の行は数えない
+function countByColumn(sheet, column, skipColumn, skipValue) {
+  const counts = {};
+  if (!sheet) return counts;
+  sheet.getDataRange().getValues().slice(1).forEach(function (row) {
+    const key = String(row[column - 1]);
+    if (!key || (skipColumn && String(row[skipColumn - 1]) === skipValue)) return;
+    counts[key] = (counts[key] || 0) + 1;
+  });
+  return counts;
 }
 
 // =========================================================

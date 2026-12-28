@@ -93,6 +93,7 @@ import { SITE_CONFIG, CITIZEN_PAGES, citizenMenu } from './config/siteConfig';
 import { migrateSectionTexts } from './data/legacySectionTexts';
 import { useTabRoute } from './hooks/useTabRoute';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useSheetRecords } from './hooks/useSheetRecords';
 import { isPublic } from './utils/citizen';
 import './components/akari/akari.css';
 
@@ -174,6 +175,11 @@ export default function App() {
   const [myPosts, setMyPosts] = useLocalStorage<IdeaSubmission[]>('yanai_my_posts', []);
   const [litIds, setLitIds] = useLocalStorage<string[]>('yanai_lit_ids', []);
   const [votedVisionId, setVotedVisionId] = useLocalStorage<string | null>('yanai_voted_vision', null);
+
+  // スプレッドシートに保存する投票と応募。応募数は募集の定員表示にも使う
+  const sheet = useSheetRecords();
+  const applicantsOf = (id: string) => sheet.counts?.applications[id] || 0;
+  const postsWithApplicants = recruitmentPosts.map(p => ({ ...p, currentApplicants: p.currentApplicants + applicantsOf(p.id) }));
 
   // 市民向けの画面には、運営が承認した投稿だけを渡す
   const publicSubmissions = useMemo(() => submissions.filter(isPublic), [submissions]);
@@ -421,9 +427,15 @@ export default function App() {
     showToast('ご意見を記録しました');
   };
 
-  const handleVoteVision = (visionId: string) => {
-    setVotedVisionId(visionId);
-    showToast('この端末に投票を記録しました');
+  const handleVoteVision = async (vision: VisionOption): Promise<boolean> => {
+    if (!sheet.counts) {
+      setVotedVisionId(vision.id);
+      showToast('この端末に投票を記録しました');
+      return true;
+    }
+    const ok = await sheet.voteVision(vision);
+    if (ok) showToast('投票を受け付けました');
+    return ok;
   };
 
   const handleImportSubmissions = (newSubs: IdeaSubmission[]) => {
@@ -658,7 +670,8 @@ export default function App() {
             {...editable('vision')}
             page={page}
             visionOptions={visionOptions}
-            votedId={votedVisionId}
+            votedId={sheet.counts ? sheet.sentVisionId : votedVisionId}
+            sheetVotes={sheet.counts?.visionVotes ?? null}
             onVoteVision={handleVoteVision}
           />
         );
@@ -678,7 +691,8 @@ export default function App() {
           <RecruitmentSection
             {...editable('recruitment')}
             page={page}
-            posts={recruitmentPosts}
+            posts={postsWithApplicants}
+            onApply={sheet.counts ? sheet.apply : undefined}
             isRecruiter={currentRole === 'recruiter' || currentRole === 'admin'}
             onOpenCreateModal={() => setActiveTab('recruiter_admin')}
           />
@@ -1038,7 +1052,7 @@ export default function App() {
               />
             ) : (
               <RecruitmentAdmin
-                posts={recruitmentPosts}
+                posts={postsWithApplicants}
                 onCreatePost={handleCreateRecruitmentPost}
               />
             )
@@ -1116,7 +1130,14 @@ export default function App() {
       {selectedDetailPocProject && (
         <PocProjectDetailModal
           isOpen={!!selectedDetailPocProject}
-          project={selectedDetailPocProject}
+          project={{
+            ...selectedDetailPocProject,
+            recruitment: {
+              ...selectedDetailPocProject.recruitment,
+              currentApplicants: selectedDetailPocProject.recruitment.currentApplicants + applicantsOf(selectedDetailPocProject.id)
+            }
+          }}
+          onApplyRecruitment={sheet.counts ? sheet.apply : undefined}
           onClose={() => setSelectedDetailPocProject(null)}
           onOpenEditor={() => {
             setEditingPocProject(selectedDetailPocProject);

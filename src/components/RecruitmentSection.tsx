@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { RecruitmentPost } from '../types';
+import { Application } from '../services/gasService';
+import { ApplicationForm } from './ApplicationForm';
 import { AkariDialog } from './akari/AkariDialog';
 import { EditableTexts, SectionHeading } from './akari/SectionHeading';
 import { parseEventDate, recruitState } from '../utils/citizen';
@@ -8,6 +10,8 @@ interface RecruitmentSectionProps extends EditableTexts {
   posts: RecruitmentPost[];
   isRecruiter?: boolean;
   onOpenCreateModal?: () => void;
+  /** 応募を保存できないあいだは渡さない */
+  onApply?: (application: Application) => Promise<boolean>;
   page?: boolean;
 }
 
@@ -17,6 +21,7 @@ export const RecruitmentSection: React.FC<RecruitmentSectionProps> = ({
   posts,
   isRecruiter,
   onOpenCreateModal,
+  onApply,
   page,
   ...editable
 }) => {
@@ -76,11 +81,18 @@ export const RecruitmentSection: React.FC<RecruitmentSectionProps> = ({
             <dt>定員</dt><dd>{selected.capacity}名</dd>
             <dt>主催</dt><dd>{selected.organizer}</dd>
           </dl>
-          <p className="ak-notice">
-            {recruitState(selected) === 'open'
-              ? 'このサイトからの応募受付は準備中です。参加を希望される方は、主催者へ直接お問い合わせください。'
-              : STATE_LABEL[recruitState(selected)]}
-          </p>
+          {onApply && recruitState(selected) === 'open' ? (
+            <>
+              <h4 className="ak-h4">応募する</h4>
+              <ApplicationForm key={selected.id} postId={selected.id} postTitle={selected.title} onApply={onApply} />
+            </>
+          ) : (
+            <p className="ak-notice">
+              {recruitState(selected) === 'open'
+                ? 'このサイトからの応募受付は準備中です。参加を希望される方は、主催者へ直接お問い合わせください。'
+                : STATE_LABEL[recruitState(selected)]}
+            </p>
+          )}
         </AkariDialog>
       )}
     </section>
