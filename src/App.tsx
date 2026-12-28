@@ -3,7 +3,6 @@ import {
   UserRole, 
   IdeaSubmission, 
   VisionOption, 
-  RecruitmentPost, 
   WorkspaceTask, 
   CMSArticle, 
   SystemSettings, 
@@ -94,6 +93,7 @@ import { migrateSectionTexts } from './data/legacySectionTexts';
 import { useTabRoute } from './hooks/useTabRoute';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSheetRecords } from './hooks/useSheetRecords';
+import { saveRecruitment } from './services/gasService';
 import { isPublic } from './utils/citizen';
 import './components/akari/akari.css';
 
@@ -120,12 +120,6 @@ export default function App() {
     const saved = localStorage.getItem('yanai_vision_options');
     let parsed = null; try { parsed = saved ? JSON.parse(saved) : null; } catch(e) { parsed = null; }
     return parsed || INITIAL_VISION_OPTIONS;
-  });
-
-  const [recruitmentPosts, setRecruitmentPosts] = useState<RecruitmentPost[]>(() => {
-    const saved = localStorage.getItem('yanai_recruitment_posts');
-    let parsed = null; try { parsed = saved ? JSON.parse(saved) : null; } catch(e) { parsed = null; }
-    return parsed || INITIAL_RECRUITMENT_POSTS;
   });
 
   const [workspaceTasks, setWorkspaceTasks] = useState<WorkspaceTask[]>(() => {
@@ -179,7 +173,8 @@ export default function App() {
   // スプレッドシートに保存する投票と応募。応募数は募集の定員表示にも使う
   const sheet = useSheetRecords();
   const applicantsOf = (id: string) => sheet.counts?.applications[id] || 0;
-  const postsWithApplicants = recruitmentPosts.map(p => ({ ...p, currentApplicants: p.currentApplicants + applicantsOf(p.id) }));
+  const createRecruitment = sheet.counts?.recruitments ? saveRecruitment : undefined;
+  const postsWithApplicants = [...(sheet.counts?.recruitments || []), ...INITIAL_RECRUITMENT_POSTS].map(p => ({ ...p, currentApplicants: p.currentApplicants + applicantsOf(p.id) }));
 
   // 市民向けの画面には、運営が承認した投稿だけを渡す
   const publicSubmissions = useMemo(() => submissions.filter(isPublic), [submissions]);
@@ -446,25 +441,6 @@ export default function App() {
   const handleImportTasks = (newTasks: WorkspaceTask[]) => {
     setWorkspaceTasks(prev => [...newTasks, ...prev]);
     showToast(`ワークショップから ${newTasks.length} 件のタスクをプロジェクトプールに追加しました！`);
-  };
-
-  const handleCreateRecruitmentPost = (newPost: Partial<RecruitmentPost>) => {
-    const post: RecruitmentPost = {
-      id: `rec-${Date.now()}`,
-      title: newPost.title || '新規プロジェクト要員募集',
-      category: newPost.category || 'support_crew',
-      description: newPost.description || '',
-      capacity: newPost.capacity || 10,
-      currentApplicants: 0,
-      status: 'recruiting',
-      organizer: newPost.organizer || '柳井市まちなか共創ワーキンググループ',
-      targetAudience: typeof newPost.targetAudience === 'string' ? newPost.targetAudience : '高校生・市民ボランティア',
-      date: newPost.date || '2026-08-31',
-      location: newPost.location || '柳井市白壁の町並み',
-      tags: newPost.tags || ['サポーター募集']
-    };
-    setRecruitmentPosts([post, ...recruitmentPosts]);
-    showToast('新規募集案件を公開しました');
   };
 
   const handleSavePocProject = (projectData: Partial<PocProject>) => {
@@ -1032,8 +1008,8 @@ export default function App() {
                 onAddMember={handleAddMember}
                 onDeleteMember={handleDeleteMember}
                 onUpdateSubmissionStatus={handleUpdateSubmissionStatus}
-                recruitmentPosts={recruitmentPosts}
-                onCreateRecruitmentPost={handleCreateRecruitmentPost}
+                recruitmentPosts={postsWithApplicants}
+                onCreateRecruitmentPost={createRecruitment}
                 onImportSubmissions={handleImportSubmissions}
                 onImportTasks={handleImportTasks}
               />
@@ -1053,7 +1029,7 @@ export default function App() {
             ) : (
               <RecruitmentAdmin
                 posts={postsWithApplicants}
-                onCreatePost={handleCreateRecruitmentPost}
+                onCreatePost={createRecruitment}
               />
             )
           )}

@@ -6,7 +6,7 @@ import { useLocalStorage } from './useLocalStorage';
 const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 /**
- * スプレッドシートに保存する投票と応募。
+ * スプレッドシートに保存する投票と応募、公開中の募集。
  * つながらないあいだ counts は null で、画面は「準備中」の案内のままにする。
  */
 export const useSheetRecords = () => {
@@ -19,7 +19,7 @@ export const useSheetRecords = () => {
     fetchSheetCounts().then(setCounts);
   }, []);
 
-  const addCount = (kind: keyof SheetCounts, id: string) =>
+  const addCount = (kind: 'visionVotes' | 'applications', id: string) =>
     setCounts(prev => prev && { ...prev, [kind]: { ...prev[kind], [id]: (prev[kind][id] || 0) + 1 } });
 
   const voteVision = async (vision: VisionOption): Promise<boolean> => {

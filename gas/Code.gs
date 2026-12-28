@@ -16,6 +16,7 @@
  *    - 「summary」（毎晩3時自動集計結果）
  *    - 「ビジョン投票」（1票1行）
  *    - 「サポーター応募」（応募者の名簿。氏名と連絡先を含むため、共有相手を運営に限ってください）
+ *    - 「募集」（募集担当が作った募集。「状態」を「公開」にするとサイトに出て、「終了」で受付を止めます）
  * 3. 拡張機能 > Apps Script を開き、このコードを貼り付けます。
  * 4. デプロイ > 新しいデプロイ > 種類: ウェブアプリ
  *    - 次のユーザーとして実行: 自分
@@ -55,12 +56,13 @@ function doGet(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
     
-    // 投票数と応募数だけを返す。応募者の氏名・連絡先は、どのGETでも返さない
+    // 投票数と応募数、公開した募集を返す。応募者の氏名・連絡先は、どのGETでも返さない
     if (action === 'get_counts') {
       return jsonOutput({
         status: 'success',
         visionVotes: countByColumn(ss.getSheetByName(VISION_SHEET), 2),
-        applications: countByColumn(ss.getSheetByName(APPLICATION_SHEET), 3, 9, 'キャンセル')
+        applications: countByColumn(ss.getSheetByName(APPLICATION_SHEET), 3, 9, 'キャンセル'),
+        recruitments: publicRecruitments(ss.getSheetByName(RECRUITMENT_SHEET))
       });
     }
     
@@ -120,6 +122,7 @@ function doPost(e) {
     }
     
     if (action === 'vote_vision') return jsonOutput(saveVisionVote(ss, contents));
+    if (action === 'create_recruitment') return jsonOutput(saveRecruitment(ss, contents));
     if (action === 'apply') return jsonOutput(saveApplication(ss, contents));
     
     // 共感（いいね）投票の加算
@@ -191,6 +194,58 @@ function saveApplication(ss, contents) {
     }
     return { status: 'success' };
   });
+}
+
+// ==========================================
+// 2-3. 募集の保存と公開
+// ==========================================
+const RECRUITMENT_SHEET = '募集';
+const RECRUITMENT_HEADERS = [
+  '受付日時', '募集ID', '状態', '募集名', '区分', '内容', '日時', '場所', '対象', '定員', '主催'
+];
+
+// このURLには誰でも送信できるため、「確認待ち」で保存する。
+// サイトに出るのは、運営がシートの「状態」を「公開」に変えた募集だけ
+function saveRecruitment(ss, contents) {
+  const id = cleanText(contents.id, 60);
+  const title = cleanText(contents.title, 120);
+  const description = cleanText(contents.description, 1000);
+  const date = cleanText(contents.date, 60);
+  const capacity = Math.floor(Number(contents.capacity));
+  if (!id || !title || !description || !date || !(capacity >= 1)) {
+    return { status: 'error', message: '募集の内容が足りません' };
+  }
+  
+  return withLock(function () {
+    const sheet = ensureSheet(ss, RECRUITMENT_SHEET, RECRUITMENT_HEADERS);
+    if (!hasRow(sheet, { 2: id })) {
+      appendTextRow(sheet, [
+        nowText(), id, '確認待ち', title, cleanText(contents.category, 60), description, date,
+        cleanText(contents.location, 120), cleanText(contents.targetAudience, 120), String(capacity),
+        cleanText(contents.organizer, 120)
+      ]);
+      sheet.getRange(sheet.getLastRow(), 3).setDataValidation(
+        SpreadsheetApp.newDataValidation().requireValueInList(['確認待ち', '公開', '終了'], true).build()
+      );
+    }
+    return { status: 'success' };
+  });
+}
+
+function publicRecruitments(sheet) {
+  if (!sheet) return [];
+  return sheet.getDataRange().getValues().slice(1).filter(function (row) {
+    return row[1] && (row[2] === '公開' || row[2] === '終了');
+  }).map(function (row) {
+    // シートで日付を打ち直すと、文字ではなく日付として入る
+    const date = Object.prototype.toString.call(row[6]) === '[object Date]'
+      ? Utilities.formatDate(row[6], 'JST', 'yyyy年M月d日') : String(row[6]);
+    return {
+      id: String(row[1]), status: row[2] === '公開' ? 'recruiting' : 'closed', title: String(row[3]),
+      category: String(row[4]), description: String(row[5]), date: date, location: String(row[7]),
+      targetAudience: String(row[8]), capacity: Number(row[9]) || 1, organizer: String(row[10])
+    };
+  }).reverse();
 }
 
 function jsonOutput(value) {

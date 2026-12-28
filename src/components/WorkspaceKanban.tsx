@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NewRecruitment } from '../services/gasService';
 import { IdeaSubmission, SystemSettings, CMSArticle, TeamMember, UserRole, WorkspaceTask, RecruitmentPost } from '../types';
 import { 
   BarChart3, 
@@ -65,7 +66,7 @@ interface WorkspaceKanbanProps {
   onDeleteMember?: (memberId: string) => void;
   onUpdateSubmissionStatus?: (id: string, newStatus: IdeaSubmission['status']) => void;
   recruitmentPosts?: RecruitmentPost[];
-  onCreateRecruitmentPost?: (newPost: Partial<RecruitmentPost>) => void;
+  onCreateRecruitmentPost?: (post: NewRecruitment) => Promise<boolean>;
   onImportSubmissions?: (newSubmissions: IdeaSubmission[]) => void;
   onImportTasks?: (newTasks: WorkspaceTask[]) => void;
 }

@@ -2,7 +2,7 @@
  * 柳井市まちなか共創プラットフォーム
  * GAS (Google Apps Script) 独立運用データ連携クライアント
  * ========================================================================= */
-import { IdeaSubmission } from '../types';
+import { IdeaSubmission, RecruitmentPost } from '../types';
 
 // Vercel / Netlify の環境変数（VITE_GAS_API_URL）または直接URLを指定
 const GAS_API_ENDPOINT = ((import.meta as any).env?.VITE_GAS_API_URL as string) || '';
@@ -89,11 +89,16 @@ export async function upvoteIdeaToGas(id: string): Promise<boolean> {
 }
 
 // ---- ビジョン投票とサポーター応募 -------------------------------------
-/** スプレッドシートにある件数。応募者の氏名や連絡先は含まない */
+/** スプレッドシートにある件数と公開中の募集。応募者の氏名や連絡先は含まない */
 export interface SheetCounts {
   visionVotes: Record<string, number>;
   applications: Record<string, number>;
+  /** 募集に対応していない版の Code.gs につながっているときは null */
+  recruitments: RecruitmentPost[] | null;
 }
+
+export type NewRecruitment = Pick<RecruitmentPost,
+  'id' | 'title' | 'category' | 'description' | 'date' | 'location' | 'targetAudience' | 'capacity' | 'organizer'>;
 
 export interface Application {
   /** 送り直しても1件として扱うための番号 */
@@ -113,7 +118,10 @@ export async function fetchSheetCounts(): Promise<SheetCounts | null> {
     const res = await fetch(`${GAS_API_ENDPOINT}?action=get_counts`);
     const json = await res.json();
     if (json.status !== 'success' || !json.visionVotes || !json.applications) return null;
-    return { visionVotes: json.visionVotes, applications: json.applications };
+    const recruitments = Array.isArray(json.recruitments)
+      ? json.recruitments.map((r: NewRecruitment & Pick<RecruitmentPost, 'status'>) => ({ ...r, currentApplicants: 0, tags: [] }))
+      : null;
+    return { visionVotes: json.visionVotes, applications: json.applications, recruitments };
   } catch (err) {
     console.warn('[GAS Service] 投票数と応募数を取得できませんでした:', err);
     return null;
@@ -140,3 +148,6 @@ export const saveVisionVote = (visionId: string, visionTitle: string, voterId: s
 
 export const saveApplication = (application: Application) =>
   postToSheet({ action: 'apply', ...application });
+
+export const saveRecruitment = (recruitment: NewRecruitment) =>
+  postToSheet({ action: 'create_recruitment', ...recruitment });
